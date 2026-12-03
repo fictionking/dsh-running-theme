@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 NAMES = ["think", "shell", "read", "write", "search", "web", "agent", "plan"]
-SIZE = int(os.environ.get("NPC_SIZE", "64"))
+SIZE = int(os.environ.get("NPC_SIZE", "128"))
 FPS = int(os.environ.get("NPC_FPS", "8"))
 SECONDS = float(os.environ.get("NPC_SECONDS", "2.5"))
 QUALITY = int(os.environ.get("NPC_QUALITY", "80"))

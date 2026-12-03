@@ -78,8 +78,8 @@ def main():
         avatar.alpha_composite(tint)
         avatar.alpha_composite(scaled)
         avatar.putalpha(Image.composite(avatar.getchannel("A"), Image.new("L", (SIZE, SIZE), 0), circle))
-        avatar.save(os.path.join(out_dir, f"{name}.png"))
-        print(f"{name}-head.png")
+        avatar.save(os.path.join(out_dir, f"{name}.webp"), format="WEBP", quality=90, method=6)
+        print(f"{name}.webp")
 
 
 if __name__ == "__main__":

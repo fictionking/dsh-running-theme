@@ -47,7 +47,7 @@
 - 循环：脚本在每个角色里搜索“首尾最接近”的 60 帧窗口（seam diff 1.6–4.1），直接循环没有明显跳帧。
 - 产物：`assets/themes/<id>/idle/<tone>.webp` 等，按主题分目录；页面里用 `require.asset(...assets/themes/<id>/...)` 取 URL。
 - 尺寸：banner 48px 全身；列表 chip 36px 圆形头像（子调用 30px）；详情头 44px；思考行 36px。WebP 源 128px，头像是 128px PNG。
-- 头像：`build-npc-head-video.py` 从 idle/work 视频切头，逐帧去底并**把「工位色 15% 圆底 + 头像」烘焙进每帧正圆**，输出 128px 动图 WebP；`build-npc-heads.py` 的静态 PNG 版本保留作回退工具。
+- 头像：`build-npc-head-video.py` 从 idle/work 视频切头，逐帧去底并**把「工位色 15% 圆底 + 头像」烘焙进每帧正圆**，输出 128px 动图 WebP；`build-npc-heads.py` 改为输出静态 WebP，保留作回退/快速切图工具。
 - 回退：`require.asset` 不存在（测试/预览）或图片 404 时，`Sprite`/`Avatar` 自动退回原来的 SVG 小精灵。
 - 注意：加 `"./assets/*": "./assets/*"` 到 package.json 的 exports 后，**没有重启也能生效**（已在运行中的 App 里验证）；若哪天 404，先看这个导出。
 - 干活帧已做：`NPC_SIZE=128 NPC_SUFFIX=work NPC_SECONDS=2.0 python3 scripts/build-npc-idle.py <干活.mp4>` 出 `<tone>-work.webp`；`python3 scripts/build-npc-head-video.py <干活.mp4> work` 出 `<tone>-head-work.webp`。
