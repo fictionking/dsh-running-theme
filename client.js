@@ -478,7 +478,7 @@ window.__ModuleLoader__.load({
       slots: {
         idle: {
           think: { left: 7, bottom: 8, height: 38 },
-          shell: { left: 19, bottom: 5, height: 42 },
+          shell: { left: 19, bottom: 7, height: 42 },
           read: { left: 31, bottom: 9, height: 40 },
           write: { left: 43, bottom: 5, height: 41 },
           search: { left: 55, bottom: 8, height: 40 },
@@ -488,7 +488,7 @@ window.__ModuleLoader__.load({
         },
         work: {
           think: { left: 7, bottom: 9, height: 38 },
-          shell: { left: 19, bottom: 6, height: 42 },
+          shell: { left: 19, bottom: 8, height: 42 },
           read: { left: 31, bottom: 10, height: 40 },
           write: { left: 43, bottom: 6, height: 41 },
           search: { left: 55, bottom: 9, height: 40 },
@@ -1841,6 +1841,7 @@ window.__ModuleLoader__.load({
     }
   },
 })
+
 
 
 
