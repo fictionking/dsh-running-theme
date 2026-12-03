@@ -39,6 +39,19 @@
 - 文案映射：“正在分析请求”（`message.stepProcess.thinking`）属于**思考**工位；`bash/pwsh/terminal/run_code` → 命令；`read/read_image` → 文件；`write/edit` → 写入；`grep/glob/inspect` → 搜索；`web_search/web_fetch` → 网络；`subagent/*` → 代理；`todo/goal/plan` → 计划。
 - 风险：这是 DOM 契约（`data-chat-running` + 宿主内 portal），不是 slot 契约；DSH 改这段渲染时要回来改 `useRunningHost`。
 
+## NPC 空闲动画（2026-12-03 追加）
+
+- 形象来自一张 3×3 动森风九宫格（`assets/npc/sheet-source.jpg`，含周边道具），第 9 格留空。
+- 空闲视频是 720×720 / 24fps / 10s 的整张九宫格动画；脚本 `scripts/build-npc-idle.py` 负责：
+  切 9 格 → 每帧四角 flood fill 去米白底（阈值 70，顺带去阴影）→ 取窗口内所有帧的并集 bbox（固定裁切、不抖）→ 预乘 alpha 缩到 64px → 8fps / 2.5s / 质量 80 的透明动画 WebP。
+- 循环：脚本在每个角色里搜索“首尾最接近”的 60 帧窗口（seam diff 1.6–4.1），直接循环没有明显跳帧。
+- 产物：`assets/npc/<tone>-idle.webp`，8 个合计约 440 KB；页面里用 `require.asset('plugins/@local/dsh-inline-studio/assets/npc/<tone>-idle.webp')` 取 URL。
+- 尺寸：banner 48px 全身；列表 chip 36px 圆形头像（子调用 30px）；详情头 44px；思考行 36px。WebP 源 128px，头像是 128px PNG。
+- 头像：`scripts/build-npc-heads.py` 按 `HEAD_BOXES` 切头、去底、留 7% 透明边，再把「工位色 15% 圆底 + 头像」**烘焙进 128px PNG 的正圆**；CSS 只负责尺寸，避免宿主样式把圆裁成圆角方块。
+- 回退：`require.asset` 不存在（测试/预览）或图片 404 时，`Sprite`/`Avatar` 自动退回原来的 SVG 小精灵。
+- 注意：加 `"./assets/*": "./assets/*"` 到 package.json 的 exports 后，**没有重启也能生效**（已在运行中的 App 里验证）；若哪天 404，先看这个导出。
+- 干活帧还没做：拿到工作视频后同理跑 `build-npc-idle.py`（改 SECONDS/FPS），或直接出 `<tone>-work.webp`，再按 `is-running` 切换。
+
 ## 当前实现
 
 | 路径 | 作用 |
@@ -49,9 +62,10 @@
 | `client.js` | 全部 UI 与槽位注册逻辑（约 470 行） |
 | `locale/zh.json` / `locale/en.json` | 插件管理页的标题与描述 |
 | `icon.svg` | 原创图标（小精灵 + 加号徽标） |
-| `test/render.test.mjs` | 7 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文、工位 banner 与 portal 清理） |
+| `test/render.test.mjs` | 8 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文、工位 banner 与 portal 清理） |
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/preview.mjs` | 生成 `assets/preview.html`（可再截图） |
+| `scripts/build-npc-idle.py` | 从闲置九宫格 MP4 生成 8 个透明空闲 WebP |
 | `assets/preview-*.png` | 组件静态渲染预览 |
 
 ### 槽位

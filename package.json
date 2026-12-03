@@ -12,7 +12,8 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./assets/*": "./assets/*"
   },
   "files": [
     "index.js",
@@ -20,7 +21,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "assets/npc/*.webp"
   ],
   "dsh": {
     "bundle": {

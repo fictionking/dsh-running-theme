@@ -26,7 +26,14 @@ const fixture = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'tool-blo
 let definition
 globalThis.window = { __ModuleLoader__: { load(value) { definition = value } } }
 await import(pathToFileURL(join(root, 'client.js')).href + `?preview=${Date.now()}`)
-const mod = definition.factory(require)
+// Resolve package assets to data URIs so the preview renders the real NPCs
+// without a DSH asset server.
+const bundleRequire = (id) => require(id)
+bundleRequire.asset = (reference) => {
+  const relative = reference.replace(/^plugins\/@local\/dsh-inline-studio\//, '')
+  return 'data:image/webp;base64,' + readFileSync(join(root, relative)).toString('base64')
+}
+const mod = definition.factory(bundleRequire)
 const registrations = []
 mod.apply({
   effect(fn) { fn() },

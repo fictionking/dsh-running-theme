@@ -73,7 +73,13 @@ window.__ModuleLoader__.load({
 .dsi-dot[data-state='failed']{background:var(--dsw-alias-state-error-primary, #d34b4b)}
 .dsi-dot[data-state='running'],.dsi-dot[data-state='preparing']{background:var(--dsw-alias-brand-primary, #4f7cff);animation:dsi-blink 1.2s ease-in-out infinite}
 .dsi-branch{flex:none;font-size:11px;opacity:.45;margin-right:-2px}
-.dsi-sprite{display:inline-flex;flex:none;transform-origin:50% 60%}
+.dsi-sprite{display:inline-flex;flex:none;align-items:flex-end;justify-content:center;transform-origin:50% 85%}
+.dsi-npc{display:block;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.dsi-avatar{display:inline-flex;flex:none;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;box-sizing:border-box}
+.dsi-avatar-img{display:block;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.dsi-avatar.is-running{animation:dsi-bob 1.05s ease-in-out infinite}
+.dsi-avatar.is-preparing,.dsi-avatar.is-thinking{animation:dsi-pulse 1.4s ease-in-out infinite}
+.dsi-avatar.is-failed{animation:dsi-shake .42s ease-in-out 2}
 .dsi-sprite.is-running{animation:dsi-bob 1.05s ease-in-out infinite}
 .dsi-sprite.is-preparing,.dsi-sprite.is-thinking{animation:dsi-pulse 1.4s ease-in-out infinite}
 .dsi-sprite.is-failed{animation:dsi-shake .42s ease-in-out 2}
@@ -82,7 +88,7 @@ window.__ModuleLoader__.load({
 @keyframes dsi-blink{0%,100%{opacity:.35}50%{opacity:1}}
 @keyframes dsi-shake{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-2px) rotate(-5deg)}75%{transform:translateX(2px) rotate(5deg)}}
 @media (prefers-reduced-motion: reduce){
-  .dsi-sprite,.dsi-dot{animation:none!important}
+  .dsi-sprite,.dsi-avatar,.dsi-dot{animation:none!important}
 }
 .dsi-detail{display:flex;flex-direction:column;gap:7px;padding:8px 10px 9px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.3));border-radius:var(--dsw-radius-md, 10px)}
 .dsi-detail-head{display:flex;align-items:center;gap:7px;min-width:0}
@@ -104,8 +110,8 @@ window.__ModuleLoader__.load({
 .dsi-raw{margin:0;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:1.6;opacity:.82}
 [data-chat-running][data-dsi-running]{display:block!important;min-height:0}
 [data-chat-running][data-dsi-running]>*:not([data-dsi-running-body]){display:none!important}
-.dsi-running-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0;min-height:34px;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px}
-.dsi-station{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 3px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.28));border-radius:10px;opacity:.55;transition:opacity .18s ease,border-color .18s ease,background .18s ease}
+.dsi-running-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 0;min-height:58px;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px}
+.dsi-station{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 3px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.28));border-radius:12px;opacity:.55;transition:opacity .18s ease,border-color .18s ease,background .18s ease}
 .dsi-station[data-idle='true']:not([data-active='true']){opacity:.45}
 .dsi-station[data-active='true']{opacity:1;border-color:var(--dsw-alias-brand-primary, #4f7cff)}
 .dsi-station-label{white-space:nowrap}
@@ -322,33 +328,99 @@ window.__ModuleLoader__.load({
       return h('style', null, CSS)
     }
 
-    function Sprite({ tone, state, size }) {
+    const NPC_TONES = ['think', 'shell', 'read', 'write', 'search', 'web', 'agent', 'plan']
+    function assetUrl(name) {
+      try {
+        return typeof require.asset === 'function'
+          ? require.asset('plugins/@local/dsh-inline-studio/assets/npc/' + name)
+          : ''
+      } catch {
+        return ''
+      }
+    }
+
+    const NPC_IMAGES = (() => {
+      const map = {}
+      for (const tone of NPC_TONES) map[tone] = assetUrl(tone + '-idle.webp')
+      return map
+    })()
+
+    const NPC_HEADS = (() => {
+      const map = {}
+      for (const tone of NPC_TONES) map[tone] = assetUrl(tone + '-head.png')
+      return map
+    })()
+
+    function SpriteFallback({ tone, size }) {
       const color = TONE_COLORS[tone] || TONE_COLORS.other
-      const className = 'dsi-sprite' + (state ? ' is-' + state : '')
-      return h('span', { className, style: { width: size, height: size } },
-        h('svg', {
-          viewBox: '0 0 24 24',
-          width: size,
-          height: size,
-          'aria-hidden': 'true',
-          focusable: 'false',
-        },
-          h('path', { d: 'M12 4.4v2.2', stroke: color, strokeWidth: 1.6, strokeLinecap: 'round' }),
-          h('circle', { cx: 12, cy: 3.3, r: 1.15, fill: color }),
-          h('rect', { x: 3.6, y: 6.4, width: 16.8, height: 14.4, rx: 5.6, fill: color }),
-          h('circle', { cx: 9.2, cy: 12.2, r: 1.75, fill: '#ffffff' }),
-          h('circle', { cx: 14.8, cy: 12.2, r: 1.75, fill: '#ffffff' }),
-          h('circle', { cx: 9.5, cy: 12.6, r: 0.85, fill: '#1d2230' }),
-          h('circle', { cx: 15.1, cy: 12.6, r: 0.85, fill: '#1d2230' }),
-          h('path', {
-            d: 'M9.6 16.5c1.5 1 3.3 1 4.8 0',
-            stroke: '#1d2230',
-            strokeWidth: 1.1,
-            strokeLinecap: 'round',
-            fill: 'none',
-          }),
-        ),
+      return h('svg', {
+        viewBox: '0 0 24 24',
+        width: size,
+        height: size,
+        'aria-hidden': 'true',
+        focusable: 'false',
+      },
+        h('path', { d: 'M12 4.4v2.2', stroke: color, strokeWidth: 1.6, strokeLinecap: 'round' }),
+        h('circle', { cx: 12, cy: 3.3, r: 1.15, fill: color }),
+        h('rect', { x: 3.6, y: 6.4, width: 16.8, height: 14.4, rx: 5.6, fill: color }),
+        h('circle', { cx: 9.2, cy: 12.2, r: 1.75, fill: '#ffffff' }),
+        h('circle', { cx: 14.8, cy: 12.2, r: 1.75, fill: '#ffffff' }),
+        h('circle', { cx: 9.5, cy: 12.6, r: 0.85, fill: '#1d2230' }),
+        h('circle', { cx: 15.1, cy: 12.6, r: 0.85, fill: '#1d2230' }),
+        h('path', {
+          d: 'M9.6 16.5c1.5 1 3.3 1 4.8 0',
+          stroke: '#1d2230',
+          strokeWidth: 1.1,
+          strokeLinecap: 'round',
+          fill: 'none',
+        }),
       )
+    }
+
+    function Sprite({ tone, state, size }) {
+      const [failed, setFailed] = useState(false)
+      const className = 'dsi-sprite' + (state ? ' is-' + state : '')
+      const url = NPC_IMAGES[tone]
+      if (url && !failed) {
+        return h('span', { className, style: { width: size, height: size } },
+          h('img', {
+            className: 'dsi-npc',
+            src: url,
+            width: size,
+            height: size,
+            alt: '',
+            draggable: false,
+            decoding: 'async',
+            onError: () => setFailed(true),
+          }),
+        )
+      }
+      return h('span', { className, style: { width: size, height: size } },
+        h(SpriteFallback, { tone, size }),
+      )
+    }
+
+    function Avatar({ tone, size, state }) {
+      const [failed, setFailed] = useState(false)
+      const className = 'dsi-avatar' + (state ? ' is-' + state : '')
+      const style = { width: size, height: size }
+      const url = NPC_HEADS[tone]
+      if (url && !failed) {
+        return h('span', { className, style },
+          h('img', {
+            className: 'dsi-avatar-img',
+            src: url,
+            alt: '',
+            draggable: false,
+            decoding: 'async',
+            onError: () => setFailed(true),
+          }),
+        )
+      }
+      return h('span', {
+        className,
+        style: { ...style, background: (TONE_COLORS[tone] || TONE_COLORS.other) + '26' },
+      }, h(SpriteFallback, { tone, size: Math.round(size * 0.78) }))
     }
 
     function CallChip({ entry, active, onSelect, t }) {
@@ -371,7 +443,7 @@ window.__ModuleLoader__.load({
           title: label + ' · ' + t(status.key),
           onClick: () => onSelect(callId),
         },
-          h(Sprite, { tone: toneOf(name), state: status.state, size: entry.depth > 0 ? 18 : 22 }),
+          h(Avatar, { tone: toneOf(name), state: status.state, size: entry.depth > 0 ? 30 : 36 }),
           entry.depth > 0 ? h('span', { className: 'dsi-branch' }, '↳') : null,
           h('span', { className: 'dsi-chip-label' }, label),
           h('span', { className: 'dsi-dot', 'data-state': status.state, 'aria-hidden': 'true' }),
@@ -411,7 +483,7 @@ window.__ModuleLoader__.load({
         'data-chat-call-id': callId,
       },
         h('div', { className: 'dsi-detail-head' },
-          h(Sprite, { tone: toneOf(name), state: status.state, size: 30 }),
+          h(Avatar, { tone: toneOf(name), state: status.state, size: 44 }),
           h('span', { className: 'dsi-title' }, name),
           h('span', { className: 'dsi-status', 'data-state': status.state }, t(status.key)),
           duration ? h('span', { className: 'dsi-caption' }, duration) : null,
@@ -470,7 +542,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dsi-reason' },
         h(StyleTag, { key: 'style' }),
         h('div', { className: 'dsi-row' },
-          h(Sprite, { tone: 'think', state: running ? 'thinking' : '', size: 24 }),
+          h(Avatar, { tone: 'think', state: running ? 'thinking' : '', size: 36 }),
           h('span', { className: 'dsi-reason-title' }, tr('thinking')),
           h('span', { className: 'dsi-caption', style: { marginLeft: '8px' } }, String(content.length) + ' ' + tr('chars')),
         ),
@@ -624,7 +696,7 @@ window.__ModuleLoader__.load({
             h(Sprite, {
               tone: station.tone,
               state: station.running ? (station.tone === 'think' ? 'thinking' : 'running') : '',
-              size: 20,
+              size: 48,
             }),
             h('span', { className: 'dsi-station-label' }, tr('station.' + station.tone)),
             station.count > 1 ? h('span', { className: 'dsi-station-count' }, '×' + station.count) : null,

@@ -6,7 +6,8 @@
 ## 目标
 
 - “正在深度求索”行 → 一排常驻工位 banner（思考/命令/文件/写入/搜索/网络/代理/计划），有活的工位亮起并动
-- 工具调用行 → 一排小精灵（按岗位着色、带状态点），点开看参数/结果/耗时
+- 8 个工位各有一个 Q 版 NPC（动森风）：banner 用 48px 全身透明 WebP 循环动画
+- 工具调用行 → 36px 圆形头像（按工位配色、带状态点），点开看参数/结果/耗时
 - 思考正文 → 思考中的小人 + 原始思维链
 - 数据全部来自 Chat Node Store（客户端），宿主半侧为空
 
@@ -17,6 +18,8 @@
 | `conversation.chat.node` key `tool-call`（priority -10） | 影子替换整个工具调用树渲染器 |
 | `conversation.chat.reasoning.body`（priority 50） | 替换思考正文（官方 100，CoT 翻译 0） |
 | `conversation.composer.dock`（静默宿主） | 把工位 banner portal 进 ChatView 的 `[data-chat-running]` 行 |
+| `assets/npc/*-idle.webp` | 8 个工位的空闲动画（128px 源，8fps、2.5s、透明、循环） |
+| `assets/npc/*-head.png` | 8 个工位的圆形头像源（128px、透明、已留边） |
 
 ## 状态（2026-12-03）
 
@@ -30,8 +33,10 @@
 ## 开发
 
 ```bash
-npm test        # 6 个 DOM/SSR 断言
+npm test        # 8 个 DOM/SSR 断言
 npm run preview # 生成 assets/preview.html（可再用 headless Chrome 截图）
+python3 scripts/build-npc-idle.py <闲置九宫格.mp4>  # 重新生成 8 个空闲 WebP
+python3 scripts/build-npc-heads.py                  # 重新切 8 个圆形头像
 ```
 
 完整交接、验证步骤、限制与回滚见 [HANDOFF.md](HANDOFF.md)。

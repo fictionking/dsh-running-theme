@@ -35,7 +35,7 @@ const t = (key) => ZH[key] ?? key
 let loadSeq = 0
 
 /** Load the client bundle behind a fake ModuleLoader and capture its registrations. */
-async function loadBundle() {
+async function loadBundle(options = {}) {
   let definition
   const holder = globalThis.window && typeof globalThis.window === 'object' ? globalThis.window : {}
   holder.__ModuleLoader__ = { load(value) { definition = value } }
@@ -43,7 +43,11 @@ async function loadBundle() {
   await import(pathToFileURL(bundlePath).href + `?test=${++loadSeq}`)
   assert.equal(typeof definition, 'object', 'bundle registered itself')
   assert.equal(definition.id, '@local/dsh-inline-studio')
-  const mod = definition.factory(require)
+  const req = (id) => require(id)
+  if (options.assets === true) {
+    req.asset = (reference) => '/plugins/' + reference.replace(/^plugins\//, '')
+  }
+  const mod = definition.factory(req)
   const registrations = []
   mod.apply({
     effect(fn) { const dispose = fn(); if (typeof dispose === 'function') return dispose },
@@ -88,7 +92,7 @@ test('settled call renders a sprite chip with status and a real-text detail', as
   const ToolStudio = await Tool()
   const html = renderToStaticMarkup(React.createElement(ToolStudio, props(fixture.bash)))
 
-  assert.match(html, /class="dsi-sprite is-done"/)
+  assert.match(html, /class="dsi-avatar is-done"/)
   assert.match(html, /bash · pwd &amp;&amp; ls -la|bash · pwd && ls -la/)
   assert.match(html, /class="dsi-dot" data-state="done"/)
   assert.match(html, /data-chat-anchor-key="call:call_00_qcb50wl29jau1ee7fny9aisz"/)
@@ -284,4 +288,13 @@ test('live running row is replaced by a row of workstation banners', async () =>
     if (previous.navigator === undefined) delete globalThis.navigator
     else Object.defineProperty(globalThis, 'navigator', previous.navigator)
   }
+})
+
+
+test('chips use the packaged circular head when asset resolution is available', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const ToolStudio = entry(registrations, (row) => row.options.key === 'tool-call').component
+  const html = renderToStaticMarkup(React.createElement(ToolStudio, props(fixture.bash)))
+  assert.match(html, /class="dsi-avatar-img"/)
+  assert.match(html, /src="\/plugins\/@local\/dsh-inline-studio\/assets\/npc\/shell-head\.png"/)
 })
