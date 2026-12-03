@@ -81,7 +81,8 @@
 - 注册在 `plugins.bundle.config`（key `@local/dsh-inline-studio`，即 bundle 包名），`view:'page'` 渲染完整界面，`view:'summary'` 只显示当前主题名。
 - 首页：当前主题预览（背景 + 8 个 idle 图）、更换主题 / 新建主题。
 - 更换：列出 `themeState.themes`（内置 registry + 本地），点卡片即 `setActiveTheme`，写 `localStorage['dsh-inline-studio:theme']`，聊天区通过 `useTheme()` 立即重绘。
-- 新建：填名称/介绍、传背景图、按 8 个工位传 空闲/干活/头像（全部 WebP 动图也可以），在预览里直接拖动人物设置 `slots.idle` / `slots.work` 的 left/bottom；保存写入 IndexedDB（库 `dsh-inline-studio`，表 `themes`，值含 manifest + Blob），并立即启用。
+- 新建：填名称/介绍、传背景图、按 8 个工位传 空闲/干活/头像（PNG/WebP，动图可选），在预览里直接拖动人物设置 `slots.idle` / `slots.work` 的 left/bottom；保存写入 IndexedDB（库 `dsh-inline-studio`，表 `themes`，值含 manifest + Blob），并立即启用。
+- 编辑：本地主题直接回填（名称/介绍/位置/现有图片），保存用同一个 id 覆盖，并替换 object URL；内置主题只读，按钮是“复制并编辑”——先 `fetch` 全部素材成 Blob 再进编辑器，保存为新的本地主题。
 - 本地主题用 `URL.createObjectURL` 提供资源，刷新后重新从 IndexedDB 建 URL；不会写磁盘，所以换机器/共享仍需落到 `assets/themes/`。
 - 主题切换后 `thinkPainter()` 会同步更新“思考”行头像；`preloadTheme` 对本地主题跳过（object URL 已在内存）。
 - 界面预览截图：`assets/preview-theme.png`（`npm run preview` 生成，含首页/选择/新建三段）。

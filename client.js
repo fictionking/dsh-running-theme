@@ -44,6 +44,9 @@ window.__ModuleLoader__.load({
       themeFailed: '保存失败',
       themeNeedName: '先填主题名称',
       themeNeedScene: '先上传背景图',
+      themeEdit: '编辑',
+      themeCopyEdit: '复制并编辑',
+      themePreparing: '准备中…',
       'station.think': '思考',
       'station.shell': '命令',
       'station.read': '文件',
@@ -91,6 +94,9 @@ window.__ModuleLoader__.load({
       themeFailed: 'Save failed',
       themeNeedName: 'Name the theme first',
       themeNeedScene: 'Upload a background first',
+      themeEdit: 'Edit',
+      themeCopyEdit: 'Copy & edit',
+      themePreparing: 'Preparing…',
       'station.think': 'Thinking',
       'station.shell': 'Shell',
       'station.read': 'Files',
@@ -168,7 +174,9 @@ window.__ModuleLoader__.load({
 .dsi-theme-preview-npc{position:absolute;transform:translateX(-50%);object-fit:contain;pointer-events:none}
 .dsi-theme-preview-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.4}
 .dsi-theme-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:10px}
-.dsi-theme-card{appearance:none;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));background:transparent;color:inherit;font:inherit;text-align:left;padding:8px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.dsi-theme-card{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px}
+.dsi-theme-card-main{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}
+.dsi-theme-edit{align-self:flex-start;margin-top:4px}
 .dsi-theme-card[data-active='true']{border-color:var(--dsw-alias-brand-primary, #4f7cff)}
 .dsi-theme-card-name{font-weight:600;font-size:12px}
 .dsi-theme-card-meta{font-size:11px;opacity:.6}
@@ -651,6 +659,45 @@ window.__ModuleLoader__.load({
       } finally {
         db.close()
       }
+    }
+
+    async function readLocalThemeRecord(id) {
+      const db = await openThemeDb()
+      try {
+        return await new Promise((resolve, reject) => {
+          const request = db.transaction('themes', 'readonly').objectStore('themes').get(id)
+          request.onsuccess = () => resolve(request.result || null)
+          request.onerror = () => reject(request.error)
+        })
+      } finally {
+        db.close()
+      }
+    }
+
+    async function materializeTheme(theme) {
+      const files = {}
+      const urls = {}
+      const jobs = []
+      const grab = (key, url) => {
+        if (!url) return
+        jobs.push(fetch(url)
+          .then((response) => (response.ok ? response.blob() : null))
+          .then((blob) => {
+            if (!blob) return
+            files[key] = blob
+            urls[key] = URL.createObjectURL(blob)
+          })
+          .catch(() => {}))
+      }
+      grab('scene', themeScene(theme))
+      for (const tone of NPC_TONES) {
+        grab(tone + '.idle', themeImage(theme, 'idle', tone))
+        grab(tone + '.work', themeImage(theme, 'work', tone))
+        grab(tone + '.head', themeImage(theme, 'head', tone))
+        grab(tone + '.headWork', themeImage(theme, 'headWork', tone))
+      }
+      await Promise.all(jobs)
+      return { files, urls }
     }
 
     async function saveLocalThemeRecord(record) {
@@ -1320,16 +1367,18 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function ThemeEditor({ tr, onCancel, onDone }) {
+    function ThemeEditor({ tr, initial, editId, onCancel, onDone }) {
       const [draft, setDraft] = useState(() => ({
-        name: '',
-        description: '',
-        scene: null,
+        name: (initial && initial.name) || '',
+        description: (initial && initial.description) || '',
+        scene: (initial && initial.files && initial.files.scene) || null,
         files: {},
-        slots: JSON.parse(JSON.stringify(FALLBACK_MANIFEST.slots)),
-        aspect: FALLBACK_MANIFEST.aspect,
+        slots: initial && initial.slots
+          ? JSON.parse(JSON.stringify(initial.slots))
+          : JSON.parse(JSON.stringify(FALLBACK_MANIFEST.slots)),
+        aspect: (initial && initial.aspect) || FALLBACK_MANIFEST.aspect,
       }))
-      const [urls, setUrls] = useState({})
+      const [urls, setUrls] = useState(() => ({ ...((initial && initial.urls) || {}) }))
       const [mode, setMode] = useState('idle')
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
@@ -1378,14 +1427,15 @@ window.__ModuleLoader__.load({
           setError(tr('themeNeedName'))
           return
         }
-        if (!draft.scene) {
+        const files = { ...((initial && initial.files) || {}), ...draft.files }
+        if (!files.scene) {
           setError(tr('themeNeedScene'))
           return
         }
         setBusy(true)
         setError('')
         try {
-          const id = 'local-' + Date.now()
+          const id = editId || 'local-' + Date.now()
           const manifest = {
             name: { zh: draft.name.trim() },
             description: draft.description.trim() ? { zh: draft.description.trim() } : {},
@@ -1395,17 +1445,24 @@ window.__ModuleLoader__.load({
             assets: FALLBACK_MANIFEST.assets,
             slots: draft.slots,
           }
-          const files = { scene: draft.scene }
-          for (const [key, file] of Object.entries(draft.files)) if (file) files[key] = file
-          await saveLocalThemeRecord({ id, manifest, files, createdAt: Date.now() })
+          await saveLocalThemeRecord({
+            id,
+            manifest,
+            files,
+            createdAt: (initial && initial.createdAt) || Date.now(),
+            updatedAt: Date.now(),
+          })
           const theme = { id, kind: 'local', manifest, urls: blotsToUrlsSafe(files) }
-          const themes = [...themeState.themes, theme]
+          const themes = themeState.themes.filter((item) => item.id !== id).concat(theme)
           try {
             localStorage.setItem(THEME_PREF_KEY, id)
           } catch {
             /* private mode */
           }
           setThemeState({ ...themeState, themes, active: theme, ready: true })
+          for (const url of Object.values((initial && initial.urls) || {})) {
+            if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url)
+          }
           onDone()
         } catch {
           setError(tr('themeFailed'))
@@ -1509,10 +1566,53 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function manifestText(manifest, key) {
+      const map = manifest && manifest[key]
+      if (!map || typeof map !== 'object') return ''
+      return map.zh || map.en || Object.values(map).find((value) => typeof value === 'string') || ''
+    }
+
     function ThemeStudio({ view, t }) {
       const tr = typeof t === 'function' ? t : (key) => key
       const state = useThemeState()
       const [mode, setMode] = useState('home')
+      const [editing, setEditing] = useState(null)
+      const [preparing, setPreparing] = useState(false)
+      const beginEdit = async (theme) => {
+        setPreparing(true)
+        setEditing(null)
+        setMode('create')
+        try {
+          let initial
+          if (theme.kind === 'local') {
+            const record = await readLocalThemeRecord(theme.id)
+            initial = {
+              name: manifestText(record && record.manifest, 'name'),
+              description: manifestText(record && record.manifest, 'description'),
+              slots: (record && record.manifest && record.manifest.slots) || theme.manifest.slots,
+              aspect: (record && record.manifest && record.manifest.aspect) || theme.manifest.aspect,
+              files: (record && record.files) || {},
+              urls: theme.urls || {},
+              createdAt: record && record.createdAt,
+            }
+          } else {
+            const materialized = await materializeTheme(theme)
+            initial = {
+              name: manifestText(theme.manifest, 'name'),
+              description: manifestText(theme.manifest, 'description'),
+              slots: theme.manifest.slots,
+              aspect: theme.manifest.aspect,
+              files: materialized.files,
+              urls: materialized.urls,
+            }
+          }
+          setEditing({ initial, editId: theme.kind === 'local' ? theme.id : null })
+        } catch {
+          setMode('home')
+        } finally {
+          setPreparing(false)
+        }
+      }
       if (view === 'summary') {
         return h('span', { className: 'dsi-theme-summary' }, tr('themeCurrent') + ': ' + themeDisplayName(state.active))
       }
@@ -1524,22 +1624,31 @@ window.__ModuleLoader__.load({
             h('strong', null, tr('themeChange')),
           ),
           h('div', { className: 'dsi-theme-grid' },
-            state.themes.map((theme) => h('button', {
+            state.themes.map((theme) => h('div', {
               key: theme.id,
-              type: 'button',
               className: 'dsi-theme-card',
               'data-active': theme.id === state.active.id ? 'true' : 'false',
-              onClick: () => {
-                setActiveTheme(theme.id)
-                setMode('home')
-              },
             },
-              h(ThemePreview, { theme, compact: true }),
-              h('span', { className: 'dsi-theme-card-name' }, themeDisplayName(theme)),
-              h('span', { className: 'dsi-theme-card-meta' },
-                theme.kind === 'local' ? tr('themeLocal') : theme.id,
-                theme.id === state.active.id ? ' · ' + tr('themeUsing') : '',
+              h('button', {
+                type: 'button',
+                className: 'dsi-theme-card-main',
+                onClick: () => {
+                  setActiveTheme(theme.id)
+                  setMode('home')
+                },
+              },
+                h(ThemePreview, { theme, compact: true }),
+                h('span', { className: 'dsi-theme-card-name' }, themeDisplayName(theme)),
+                h('span', { className: 'dsi-theme-card-meta' },
+                  theme.kind === 'local' ? tr('themeLocal') : theme.id,
+                  theme.id === state.active.id ? ' · ' + tr('themeUsing') : '',
+                ),
               ),
+              h('button', {
+                type: 'button',
+                className: 'dsi-btn dsi-theme-edit',
+                onClick: () => beginEdit(theme),
+              }, theme.kind === 'local' ? tr('themeEdit') : tr('themeCopyEdit')),
             )),
           ),
         )
@@ -1547,11 +1656,15 @@ window.__ModuleLoader__.load({
       if (mode === 'create') {
         return h('div', { className: 'dsi-theme-page' },
           h(StyleTag, { key: 'style' }),
-          h(ThemeEditor, {
-            tr,
-            onCancel: () => setMode('home'),
-            onDone: () => setMode('home'),
-          }),
+          preparing
+            ? h('span', { className: 'dsi-hint' }, tr('themePreparing'))
+            : h(ThemeEditor, {
+              tr,
+              initial: editing && editing.initial,
+              editId: editing && editing.editId,
+              onCancel: () => { setEditing(null); setMode('home') },
+              onDone: () => { setEditing(null); setMode('home') },
+            }),
         )
       }
       return h('div', { className: 'dsi-theme-page' },
@@ -1563,7 +1676,16 @@ window.__ModuleLoader__.load({
         h(ThemePreview, { theme: state.active }),
         h('div', { className: 'dsi-theme-actions' },
           h('button', { type: 'button', className: 'dsi-btn', onClick: () => setMode('pick') }, tr('themeChange')),
-          h('button', { type: 'button', className: 'dsi-btn is-primary', onClick: () => setMode('create') }, tr('themeNew')),
+          h('button', {
+            type: 'button',
+            className: 'dsi-btn',
+            onClick: () => beginEdit(state.active),
+          }, state.active.kind === 'local' ? tr('themeEdit') : tr('themeCopyEdit')),
+          h('button', {
+            type: 'button',
+            className: 'dsi-btn is-primary',
+            onClick: () => { setEditing(null); setMode('create') },
+          }, tr('themeNew')),
         ),
       )
     }

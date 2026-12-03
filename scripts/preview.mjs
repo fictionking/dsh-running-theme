@@ -86,6 +86,9 @@ const t = (key) => ({
   themeLocal: '本地主题',
   themeUsing: '使用中',
   themeSaving: '保存中…',
+  themeEdit: '编辑',
+  themeCopyEdit: '复制并编辑',
+  themePreparing: '准备中…',
 }[key] || key)
 
 const prepared = {
@@ -270,7 +273,7 @@ async function renderStudio(clickIndex) {
 
 const studioHome = await renderStudio()
 const studioPick = await renderStudio(0)
-const studioCreate = await renderStudio(1)
+const studioCreate = await renderStudio(2)
 
 
 const panel = (title, inner, dark) => `
