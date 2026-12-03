@@ -5,7 +5,7 @@
 
 ## 目标
 
-- “正在深度求索”行 → 一排常驻工位 banner（思考/命令/文件/写入/搜索/网络/代理/计划），有活的工位亮起并动
+- “正在深度求索”行 → 一条小镇街景 banner，8 个 NPC 直接站在街上（无标签/计数/计时），干活的那位切工作动画
 - 8 个工位各有一个 Q 版 NPC（动森风）：banner 用 48px 全身透明 WebP，空闲/干活两套循环动画
 - 工具调用行 → 36px 圆形头像（按工位配色、带状态点），空闲/干活两套；执行中的调用切到干活头像
 - 思考正文 → 思考中的小人 + 原始思维链
@@ -18,6 +18,7 @@
 | `conversation.chat.node` key `tool-call`（priority -10） | 影子替换整个工具调用树渲染器 |
 | `conversation.chat.reasoning.body`（priority 50） | 替换思考正文（官方 100，CoT 翻译 0） |
 | `conversation.composer.dock`（静默宿主） | 把工位 banner portal 进 ChatView 的 `[data-chat-running]` 行 |
+| `assets/npc/scene.png` | 裁掉上下空白的街景背景（透明底） |
 | `assets/npc/*-idle.webp` | 8 个工位的空闲动画（128px 源，8fps、2.5s、透明、循环） |
 | `assets/npc/*-head.png` | 8 个工位的圆形头像源（128px、正圆已烘焙） |
 | `assets/npc/*-work.webp` / `*-head-work.webp` | 干活时的全身/头像循环动画 |
@@ -34,7 +35,7 @@
 ## 开发
 
 ```bash
-npm test        # 9 个 DOM/SSR 断言
+npm test        # 10 个 DOM/SSR 断言
 npm run preview # 生成 assets/preview.html（可再用 headless Chrome 截图）
 python3 scripts/build-npc-idle.py <闲置九宫格.mp4>  # 重新生成 8 个空闲 WebP
 python3 scripts/build-npc-heads.py                  # 重新切 8 个圆形头像

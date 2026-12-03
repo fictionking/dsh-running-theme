@@ -317,3 +317,57 @@ test('running calls switch to the work avatar', async () => {
   assert.match(html, /class="dsi-avatar is-running"/)
   assert.match(html, /shell-head-work\.webp/)
 })
+
+
+test('live banner paints the town scene without labels', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Banner = entry(registrations, (row) => row.options.id === 'dsh-inline-studio-running').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    observer: Object.getOwnPropertyDescriptor(globalThis, 'MutationObserver'),
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  try {
+    const host = dom.window.document.createElement('div')
+    host.setAttribute('data-chat-running', '')
+    dom.window.document.body.appendChild(host)
+    const startedAt = Date.now() - 12_000
+    const running = {
+      kind: 'tool-call',
+      location: { kind: 'turn', turn: { turn: 2 } },
+      data: { root: { phase: 'start', callId: 'c1', name: 'bash', argsRaw: '{"command":"ls"}', turn: 2, time: 1, subCalls: [] } },
+    }
+    const snapshot = {
+      timeline: { turns: new Map([[2, { turn: 2, status: 'open', start: { time: startedAt } }]]) },
+      nodes: { values: () => [running] },
+    }
+    const container = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(React.createElement(Banner, { useChat: (selector) => selector(snapshot), t }))
+    })
+    assert.ok(host.querySelector('.dsi-scene'), 'scene replaces the pill row')
+    const background = host.querySelector('.dsi-scene-bg')
+    assert.ok(background)
+    assert.match(background.getAttribute('src'), /scene\.png$/)
+    assert.equal(host.querySelectorAll('.dsi-scene-npc').length, 8)
+    assert.equal(host.querySelectorAll('.dsi-station').length, 0, 'no labels in the scene')
+    assert.equal(host.querySelector('.dsi-station-clock'), null)
+    await act(async () => { root.unmount() })
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+    if (previous.observer === undefined) delete globalThis.MutationObserver
+    else Object.defineProperty(globalThis, 'MutationObserver', previous.observer)
+  }
+})

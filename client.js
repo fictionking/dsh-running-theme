@@ -110,6 +110,12 @@ window.__ModuleLoader__.load({
 .dsi-raw{margin:0;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:1.6;opacity:.82}
 [data-chat-running][data-dsi-running]{display:block!important;min-height:0}
 [data-chat-running][data-dsi-running]>*:not([data-dsi-running-body]){display:none!important}
+.dsi-scene{position:relative;width:100%;aspect-ratio:1600/312;overflow:hidden}
+.dsi-scene-bg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.dsi-scene-npc{position:absolute;transform:translateX(-50%);aspect-ratio:1;display:flex;align-items:flex-end;justify-content:center}
+.dsi-scene-npc::after{content:'';position:absolute;left:50%;bottom:1px;width:56%;height:7%;transform:translateX(-50%);border-radius:50%;background:rgba(20,16,24,.16);filter:blur(1px);pointer-events:none}
+.dsi-scene-npc[data-active='true']{transform:translateX(-50%) translateY(-2px)}
+.dsi-scene-img{height:100%;width:auto;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .dsi-running-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 0;min-height:58px;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px}
 .dsi-station{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 3px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.28));border-radius:12px;opacity:.55;transition:opacity .18s ease,border-color .18s ease,background .18s ease}
 .dsi-station[data-idle='true']:not([data-active='true']){opacity:.45}
@@ -363,8 +369,20 @@ window.__ModuleLoader__.load({
       return map
     })()
 
+    const SCENE_IMAGE = assetUrl('scene.png')
+
     function preloadNpcAssets() {
       if (typeof Image !== 'function') return
+      for (const url of [SCENE_IMAGE]) {
+        if (!url) continue
+        try {
+          const image = new Image()
+          image.decoding = 'async'
+          image.src = url
+        } catch {
+          /* preload is best effort */
+        }
+      }
       for (const tone of NPC_TONES) {
         for (const url of [NPC_IMAGES[tone], NPC_WORK[tone], NPC_HEADS[tone], NPC_HEAD_WORK[tone]]) {
           if (!url) continue
@@ -692,6 +710,61 @@ window.__ModuleLoader__.load({
       return mount
     }
 
+    const SCENE_SLOTS = [
+      { tone: 'think', left: 7, bottom: 8, height: 38 },
+      { tone: 'shell', left: 19, bottom: 5, height: 42 },
+      { tone: 'read', left: 31, bottom: 9, height: 40 },
+      { tone: 'write', left: 43, bottom: 5, height: 41 },
+      { tone: 'search', left: 55, bottom: 8, height: 40 },
+      { tone: 'web', left: 67, bottom: 5, height: 42 },
+      { tone: 'agent', left: 79, bottom: 9, height: 38 },
+      { tone: 'plan', left: 91, bottom: 6, height: 40 },
+    ]
+
+    function SceneNpc({ tone, state }) {
+      const [failed, setFailed] = useState(false)
+      const active = state === 'running' || state === 'thinking'
+      const url = active && NPC_WORK[tone] ? NPC_WORK[tone] : NPC_IMAGES[tone]
+      if (url && !failed) {
+        return h('img', {
+          className: 'dsi-scene-img',
+          src: url,
+          alt: '',
+          draggable: false,
+          decoding: 'async',
+          onError: () => setFailed(true),
+        })
+      }
+      return h(SpriteFallback, { tone, size: 44 })
+    }
+
+    function RunningScene({ stations, tr }) {
+      return h('div', { className: 'dsi-scene' },
+        h(StyleTag, { key: 'style' }),
+        h('img', {
+          className: 'dsi-scene-bg',
+          src: SCENE_IMAGE,
+          alt: '',
+          draggable: false,
+          decoding: 'async',
+        }),
+        h('span', { className: 'dsi-visually-hidden', role: 'status', 'aria-live': 'polite' }, tr('working')),
+        SCENE_SLOTS.map((slot) => {
+          const station = stations.find((value) => value.tone === slot.tone)
+          const active = station !== undefined && station.running
+          return h('span', {
+            key: slot.tone,
+            className: 'dsi-scene-npc',
+            'data-active': active ? 'true' : 'false',
+            style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
+          }, h(SceneNpc, {
+            tone: slot.tone,
+            state: active ? (slot.tone === 'think' ? 'thinking' : 'running') : '',
+          }))
+        }),
+      )
+    }
+
     function RunningBannerView({ useChat, t }) {
       const tr = typeof t === 'function' ? t : (key) => key
       const snapshot = useChat((value) => value)
@@ -711,6 +784,9 @@ window.__ModuleLoader__.load({
       const mount = useRunningHost()
       if (mount === null) return null
       const clock = typeof startTime === 'number' ? formatClock(startTime, now) : ''
+      if (SCENE_IMAGE) {
+        return ReactDom.createPortal(h(RunningScene, { stations, tr }), mount)
+      }
       return ReactDom.createPortal(
         h('div', { className: 'dsi-running-row', 'data-dsi-running-row': '' },
           h(StyleTag, { key: 'style' }),

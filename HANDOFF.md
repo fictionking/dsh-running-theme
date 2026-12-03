@@ -54,6 +54,14 @@
 - 切换规则：状态是 running/preparing/thinking 时用 work 套图，done/failed/空闲用 idle；`apply()` 里 `preloadNpcAssets()` 预载 32 个 URL，切图不闪白。
 - 干活视频 10s，取 2s 窗口（16 帧 @8fps），seam diff 1.2–1.9；循环同样无跳帧。
 
+## 街景 banner（2026-12-03 追加）
+
+- 背景图 2048×1152，四周大块黑底。脚本裁掉黑边（内容 bbox 72,378–1976,727 + 14px 留白）、四角 flood fill 去黑、缩到 1600×312（比例 1600/312），存 `assets/npc/scene.png`。
+- **背景必须用 `<img>` 画，不能用 CSS `background-image`**：同一相对 URL 在 Electron 页面里作为 `background-image` 不渲染，作为 `<img src>` 正常；踩过一次，别再改回 CSS 背景。
+- 8 个 NPC 按 `SCENE_SLOTS` 的百分比 left/bottom 站在街面上，高度 38%–42%（相对场景高），全部不透明；只有“干活”那位换成 work WebP 并上移 2px。
+- 去掉了工位文字、计数和计时；无障碍只保留一个 visually-hidden 的“正在深度求索”。
+- 场景宽高比固定，banner 高度随聊天宽度自适应；测试覆盖“场景替代胶囊、无标签、背景 img 存在”。
+
 ## 当前实现
 
 | 路径 | 作用 |
@@ -64,7 +72,7 @@
 | `client.js` | 全部 UI 与槽位注册逻辑（约 470 行） |
 | `locale/zh.json` / `locale/en.json` | 插件管理页的标题与描述 |
 | `icon.svg` | 原创图标（小精灵 + 加号徽标） |
-| `test/render.test.mjs` | 9 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文、工位 banner 与 portal 清理） |
+| `test/render.test.mjs` | 10 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文、工位 banner 与 portal 清理） |
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/preview.mjs` | 生成 `assets/preview.html`（可再截图） |
 | `scripts/build-npc-idle.py` | 从九宫格 MP4 生成 8 个透明全身 WebP（idle/work） |
