@@ -1300,6 +1300,10 @@ window.__ModuleLoader__.load({
       return pick(manifest.name) || theme.id
     }
 
+    // Each idle/work WebP is a 2 s loop; the preview lets one action run for
+    // two full loops before moving to the next station.
+    const DEMO_ACTION_MS = 4000
+
     function useThemeDemo(enabled) {
       const [step, setStep] = useState(0)
       useEffect(() => {
@@ -1307,7 +1311,7 @@ window.__ModuleLoader__.load({
           setStep(0)
           return undefined
         }
-        const timer = setInterval(() => setStep((value) => value + 1), 900)
+        const timer = setInterval(() => setStep((value) => value + 1), DEMO_ACTION_MS)
         return () => clearInterval(timer)
       }, [enabled])
       if (!enabled) return null
