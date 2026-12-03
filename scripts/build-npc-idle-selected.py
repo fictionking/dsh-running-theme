@@ -5,7 +5,7 @@ Each tone JSON holds `sel`, the 1-based indices picked from the 241-frame
 3x3 video. We re-cut those frames from the source video (so the fixed crop and
 bottom anchoring match the rest of the theme) and emit one animated WebP.
 
-Usage: python3 scripts/build-npc-idle-selected.py <video.mp4> <selection-dir> <theme-dir>
+Usage: python3 scripts/build-npc-idle-selected.py <video.mp4> <selection-dir> <theme-dir> [idle|work]
 """
 import glob
 import json
@@ -40,12 +40,13 @@ def main():
     if len(sys.argv) < 4:
         raise SystemExit(__doc__)
     source, selection_dir, theme_dir = sys.argv[1], sys.argv[2], sys.argv[3]
+    subdir = sys.argv[4] if len(sys.argv) > 4 else 'idle'
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["ffmpeg", "-v", "error", "-i", source, os.path.join(tmp, "%04d.png")], check=True)
         files = sorted(glob.glob(os.path.join(tmp, "*.png")))
         probe = Image.open(files[0])
         cell_w, cell_h = probe.width // 3, probe.height // 3
-        out_dir = os.path.join(theme_dir, "idle")
+        out_dir = os.path.join(theme_dir, subdir)
         os.makedirs(out_dir, exist_ok=True)
         for index, tone in enumerate(NAMES):
             meta_path = os.path.join(selection_dir, tone + ".json")

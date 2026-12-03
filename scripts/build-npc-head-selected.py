@@ -5,7 +5,7 @@ Same selection as the full-body idle sheets: read `sel`, cut the head box from
 those source frames, key the background, bake the station-tinted circle and
 emit an animated WebP.
 
-Usage: python3 scripts/build-npc-head-selected.py <video.mp4> <selection-dir> <theme-dir>
+Usage: python3 scripts/build-npc-head-selected.py <video.mp4> <selection-dir> <theme-dir> [heads|heads-work]
 """
 import glob
 import json
@@ -78,13 +78,14 @@ def main():
     if len(sys.argv) < 4:
         raise SystemExit(__doc__)
     source, selection_dir, theme_dir = sys.argv[1], sys.argv[2], sys.argv[3]
+    subdir = sys.argv[4] if len(sys.argv) > 4 else 'heads'
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["ffmpeg", "-v", "error", "-i", source, os.path.join(tmp, "%04d.png")], check=True)
         files = sorted(glob.glob(os.path.join(tmp, "*.png")))
         probe = Image.open(files[0])
         cell_w = probe.width // 3
         scale = cell_w / 512
-        out_dir = os.path.join(theme_dir, "heads")
+        out_dir = os.path.join(theme_dir, subdir)
         os.makedirs(out_dir, exist_ok=True)
         for index, tone in enumerate(NAMES):
             meta_path = os.path.join(selection_dir, tone + ".json")
