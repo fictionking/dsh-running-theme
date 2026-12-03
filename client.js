@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const ReactDom = require('react-dom')
     const h = React.createElement
-    const { useEffect, useMemo, useState } = React
+    const { useEffect, useMemo, useRef, useState } = React
 
     const NS = 'dshInlineStudio'
 
@@ -23,6 +23,27 @@ window.__ModuleLoader__.load({
       chars: '字',
       truncated: '已截断',
       working: '正在深度求索',
+      theme: '主题',
+      themeCurrent: '当前主题',
+      themeChange: '更换主题',
+      themeNew: '新建主题',
+      themeBack: '返回',
+      themeSave: '保存并启用',
+      themeName: '名称',
+      themeDesc: '介绍',
+      themeBackground: '背景图',
+      themeIdle: '空闲',
+      themeWork: '干活',
+      themeHead: '头像',
+      themePositions: '人物位置',
+      themeDrag: '拖动人物调整站位',
+      themeNoScene: '还没上传背景图',
+      themeLocal: '本地主题',
+      themeUsing: '使用中',
+      themeSaving: '保存中…',
+      themeFailed: '保存失败',
+      themeNeedName: '先填主题名称',
+      themeNeedScene: '先上传背景图',
       'station.think': '思考',
       'station.shell': '命令',
       'station.read': '文件',
@@ -49,6 +70,27 @@ window.__ModuleLoader__.load({
       chars: 'chars',
       truncated: 'truncated',
       working: 'Working',
+      theme: 'Theme',
+      themeCurrent: 'Current theme',
+      themeChange: 'Change theme',
+      themeNew: 'New theme',
+      themeBack: 'Back',
+      themeSave: 'Save & use',
+      themeName: 'Name',
+      themeDesc: 'Description',
+      themeBackground: 'Background',
+      themeIdle: 'Idle',
+      themeWork: 'Working',
+      themeHead: 'Avatar',
+      themePositions: 'Positions',
+      themeDrag: 'Drag a character to move it',
+      themeNoScene: 'No background yet',
+      themeLocal: 'Local',
+      themeUsing: 'In use',
+      themeSaving: 'Saving…',
+      themeFailed: 'Save failed',
+      themeNeedName: 'Name the theme first',
+      themeNeedScene: 'Upload a background first',
       'station.think': 'Thinking',
       'station.shell': 'Shell',
       'station.read': 'Files',
@@ -110,6 +152,47 @@ window.__ModuleLoader__.load({
 .dsi-raw{margin:0;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:1.6;opacity:.82}
 [data-chat-running][data-dsi-running]{display:block!important;min-height:0}
 [data-chat-running][data-dsi-running]>*:not([data-dsi-running-body]){display:none!important}
+.dsi-theme-page{display:flex;flex-direction:column;gap:12px;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:1.5}
+.dsi-theme-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dsi-theme-name{font-weight:600}
+.dsi-theme-summary{font-size:12px;opacity:.75}
+.dsi-theme-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dsi-btn{appearance:none;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.3));background:transparent;color:inherit;font:inherit;line-height:1.2;padding:5px 10px;border-radius:8px;cursor:pointer}
+.dsi-btn:hover{border-color:var(--dsw-alias-brand-primary, #4f7cff)}
+.dsi-btn.is-primary{border-color:var(--dsw-alias-brand-primary, #4f7cff);color:var(--dsw-alias-brand-primary, #4f7cff)}
+.dsi-btn.is-active{background:var(--dsw-alias-bg-layer-2, rgba(128,128,128,.12));border-color:var(--dsw-alias-brand-primary, #4f7cff)}
+.dsi-btn:disabled{opacity:.5;cursor:default}
+.dsi-theme-preview{position:relative;width:100%;overflow:hidden;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px;background:var(--dsw-alias-bg-layer-1, rgba(128,128,128,.05))}
+.dsi-theme-preview.is-compact{pointer-events:none}
+.dsi-theme-preview-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.dsi-theme-preview-npc{position:absolute;transform:translateX(-50%);object-fit:contain;pointer-events:none}
+.dsi-theme-preview-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.4}
+.dsi-theme-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:10px}
+.dsi-theme-card{appearance:none;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));background:transparent;color:inherit;font:inherit;text-align:left;padding:8px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.dsi-theme-card[data-active='true']{border-color:var(--dsw-alias-brand-primary, #4f7cff)}
+.dsi-theme-card-name{font-weight:600;font-size:12px}
+.dsi-theme-card-meta{font-size:11px;opacity:.6}
+.dsi-theme-editor{display:flex;flex-direction:column;gap:10px}
+.dsi-field{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.dsi-input{font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.3));border-radius:8px;padding:6px 8px;outline:none}
+.dsi-input:focus{border-color:var(--dsw-alias-brand-primary, #4f7cff)}
+.dsi-hint{font-size:11px;opacity:.55}
+.dsi-file-pick{display:flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:8px;padding:3px 6px;cursor:pointer;font-size:11px;min-width:0}
+.dsi-file-pick:hover{border-color:var(--dsw-alias-brand-primary, #4f7cff)}
+.dsi-file-input{display:none}
+.dsi-file-thumb{width:26px;height:26px;object-fit:contain;flex:none;border-radius:6px}
+.dsi-file-empty{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;flex:none;opacity:.4;border:1px dashed var(--dsw-alias-border-l2, rgba(128,128,128,.3));border-radius:6px}
+.dsi-file-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsi-tone-grid{display:flex;flex-direction:column;gap:6px}
+.dsi-tone-row{display:grid;grid-template-columns:56px repeat(3, minmax(0, 1fr));gap:8px;align-items:center}
+.dsi-tone-name{font-weight:600;font-size:12px}
+.dsi-pos-tabs{display:flex;gap:6px}
+.dsi-position{position:relative;width:100%;overflow:hidden;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px;background:var(--dsw-alias-bg-layer-1, rgba(128,128,128,.05));touch-action:none}
+.dsi-position-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;cursor:grab;touch-action:none}
+.dsi-position-npc img{height:100%;width:auto;display:block;pointer-events:none}
+.dsi-position-fallback{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:999px;border:1px dashed currentColor;font-size:10px;opacity:.7}
+.dsi-theme-error{color:var(--dsw-alias-state-error-primary, #d34b4b);font-size:12px}
 .dsi-scene{position:relative;width:100%;aspect-ratio:1600/312;overflow:hidden}
 .dsi-scene-bg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .dsi-scene-npc{position:absolute;transform:translateX(-50%);aspect-ratio:1;display:flex;align-items:flex-end;justify-content:center}
@@ -391,11 +474,18 @@ window.__ModuleLoader__.load({
       manifest: FALLBACK_MANIFEST,
     }
 
+    const THEME_PREF_KEY = 'dsh-inline-studio:theme'
+    const LOCAL_DB = 'dsh-inline-studio'
+
     const themeListeners = new Set()
-    let currentTheme = DEFAULT_THEME
+    let themeState = { themes: [DEFAULT_THEME], active: DEFAULT_THEME, ready: false }
+
+    function getThemeState() {
+      return themeState
+    }
 
     function getTheme() {
-      return currentTheme
+      return themeState.active
     }
 
     function themeLabel(theme) {
@@ -415,16 +505,54 @@ window.__ModuleLoader__.load({
       return description ? name + ' · ' + description : name
     }
 
-    let thinkPainter = null
-    function setTheme(next) {
-      currentTheme = next
-      preloadTheme(next)
+    function emitTheme() {
       for (const listener of themeListeners) listener()
       if (thinkPainter !== null) thinkPainter()
     }
 
+    function setThemeState(next) {
+      themeState = next
+      if (next.active) preloadTheme(next.active)
+      emitTheme()
+    }
+
+    function setActiveTheme(id) {
+      const theme = themeState.themes.find((value) => value.id === id)
+      if (!theme) return false
+      try {
+        localStorage.setItem(THEME_PREF_KEY, id)
+      } catch {
+        /* private mode */
+      }
+      setThemeState({ ...themeState, active: theme, ready: true })
+      return true
+    }
+
+    function useTheme() {
+      return React.useSyncExternalStore(
+        (listener) => {
+          themeListeners.add(listener)
+          return () => themeListeners.delete(listener)
+        },
+        getTheme,
+        getTheme,
+      )
+    }
+
+    function useThemeState() {
+      return React.useSyncExternalStore(
+        (listener) => {
+          themeListeners.add(listener)
+          return () => themeListeners.delete(listener)
+        },
+        getThemeState,
+        getThemeState,
+      )
+    }
+
+    let preloadedTheme = ''
     function preloadTheme(theme) {
-      if (typeof Image !== 'function' || theme.id === preloadedTheme) return
+      if (typeof Image !== 'function' || theme.kind === 'local' || theme.id === preloadedTheme) return
       preloadedTheme = theme.id
       const urls = [themeScene(theme)]
       for (const tone of NPC_TONES) {
@@ -447,24 +575,12 @@ window.__ModuleLoader__.load({
       }
     }
 
-    let preloadedTheme = ''
-
-    function useTheme() {
-      return React.useSyncExternalStore(
-        (listener) => {
-          themeListeners.add(listener)
-          return () => themeListeners.delete(listener)
-        },
-        getTheme,
-        getTheme,
-      )
-    }
-
     function themePath(theme, relative) {
       return relative ? assetUrl(theme.base + relative) : ''
     }
 
     function themeImage(theme, kind, tone) {
+      if (theme.kind === 'local') return (theme.urls && theme.urls[tone + '.' + kind]) || ''
       const manifest = theme.manifest || {}
       const assets = manifest.assets || FALLBACK_MANIFEST.assets
       const pattern = assets[kind] || FALLBACK_MANIFEST.assets[kind]
@@ -472,7 +588,8 @@ window.__ModuleLoader__.load({
     }
 
     function themeScene(theme) {
-      return themePath(theme, (theme.manifest && theme.manifest.scene) || 'scene.png')
+      if (theme.kind === 'local') return (theme.urls && theme.urls.scene) || ''
+      return themePath(theme, (theme.manifest && theme.manifest.scene) || 'scene.webp')
     }
 
     function themeSlot(theme, tone, active) {
@@ -482,27 +599,105 @@ window.__ModuleLoader__.load({
         || FALLBACK_MANIFEST.slots.idle[tone]
     }
 
-    let themeRequested = false
-    function loadThemes() {
-      if (themeRequested || typeof fetch !== 'function') return
-      const url = assetUrl('themes/registry.svg')
-      if (!url) return
-      themeRequested = true
-      fetch(url, { cache: 'no-store' })
-        .then((response) => (response.ok ? response.text() : ''))
-        .then((text) => {
-          if (!text) return null
-          try {
-            return JSON.parse(text)
-          } catch {
-            return null
-          }
+    function openThemeDb() {
+      return new Promise((resolve, reject) => {
+        if (typeof indexedDB === 'undefined') {
+          reject(new Error('indexedDB unavailable'))
+          return
+        }
+        const request = indexedDB.open(LOCAL_DB, 1)
+        request.onupgradeneeded = () => {
+          const db = request.result
+          if (!db.objectStoreNames.contains('themes')) db.createObjectStore('themes', { keyPath: 'id' })
+        }
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+    }
+
+    function blobsToUrls(files) {
+      const urls = {}
+      for (const [key, blob] of Object.entries(files || {})) {
+        if (typeof Blob !== 'undefined' && blob instanceof Blob) urls[key] = URL.createObjectURL(blob)
+      }
+      return urls
+    }
+
+    function recordToTheme(record) {
+      return {
+        id: record.id,
+        kind: 'local',
+        manifest: record.manifest,
+        urls: blobsToUrls(record.files),
+        createdAt: record.createdAt,
+      }
+    }
+
+    async function readLocalThemes() {
+      const db = await openThemeDb()
+      try {
+        return await new Promise((resolve, reject) => {
+          const request = db.transaction('themes', 'readonly').objectStore('themes').getAll()
+          request.onsuccess = () => resolve((request.result || []).map(recordToTheme))
+          request.onerror = () => reject(request.error)
         })
-        .then((registry) => {
-          if (!registry || !registry.themes) return
-          const manifest = registry.themes[registry.active]
-          if (!manifest) return
-          setTheme({ id: registry.active, base: 'themes/' + registry.active + '/', manifest })
+      } finally {
+        db.close()
+      }
+    }
+
+    async function saveLocalThemeRecord(record) {
+      const db = await openThemeDb()
+      try {
+        await new Promise((resolve, reject) => {
+          const request = db.transaction('themes', 'readwrite').objectStore('themes').put(record)
+          request.onsuccess = () => resolve()
+          request.onerror = () => reject(request.error)
+        })
+      } finally {
+        db.close()
+      }
+    }
+
+    async function fetchBuiltinThemes() {
+      if (typeof fetch !== 'function') return { list: [], active: '' }
+      const url = assetUrl('themes/registry.svg')
+      if (!url) return { list: [], active: '' }
+      try {
+        const response = await fetch(url, { cache: 'no-store' })
+        if (!response.ok) return { list: [], active: '' }
+        const registry = JSON.parse(await response.text())
+        const list = Object.entries(registry.themes || {}).map(([id, manifest]) => ({
+          id,
+          kind: 'builtin',
+          base: 'themes/' + id + '/',
+          manifest,
+        }))
+        return { list, active: registry.active || '' }
+      } catch {
+        return { list: [], active: '' }
+      }
+    }
+
+    let catalogRequested = false
+    function loadThemes() {
+      if (catalogRequested) return
+      catalogRequested = true
+      Promise.all([fetchBuiltinThemes(), readLocalThemes().catch(() => [])])
+        .then(([builtin, local]) => {
+          const themes = [DEFAULT_THEME]
+          for (const theme of builtin.list) if (theme.id !== DEFAULT_THEME.id) themes.push(theme)
+          for (const theme of local) themes.push(theme)
+          let preference = ''
+          try {
+            preference = localStorage.getItem(THEME_PREF_KEY) || ''
+          } catch {
+            /* private mode */
+          }
+          const active = themes.find((theme) => theme.id === preference)
+            || themes.find((theme) => theme.id === builtin.active)
+            || DEFAULT_THEME
+          setThemeState({ themes, active, ready: true })
         })
         .catch(() => {})
     }
@@ -986,6 +1181,361 @@ window.__ModuleLoader__.load({
       return h(RunningBannerView, props)
     }
 
+    function themeDisplayName(theme) {
+      const manifest = theme.manifest || {}
+      let lang = 'en'
+      try {
+        lang = String(navigator.language || 'en').split('-')[0]
+      } catch {
+        /* keep English */
+      }
+      const pick = (map) => (map && (map[lang] || map.en || map.zh)) || ''
+      return pick(manifest.name) || theme.id
+    }
+
+    function ThemePreview({ theme, compact }) {
+      const scene = themeScene(theme)
+      const aspect = theme.manifest && theme.manifest.aspect ? String(theme.manifest.aspect) : '5.128'
+      return h('div', {
+        className: 'dsi-theme-preview' + (compact ? ' is-compact' : ''),
+        style: { aspectRatio: aspect },
+      },
+        scene
+          ? h('img', { className: 'dsi-theme-preview-bg', src: scene, alt: '', draggable: false })
+          : h('span', { className: 'dsi-theme-preview-empty' }, '—'),
+        NPC_TONES.map((tone) => {
+          const url = themeImage(theme, 'idle', tone)
+          if (!url) return null
+          const slot = themeSlot(theme, tone, false)
+          return h('img', {
+            key: tone,
+            className: 'dsi-theme-preview-npc',
+            src: url,
+            alt: '',
+            draggable: false,
+            style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
+          })
+        }),
+      )
+    }
+
+    function FilePick({ label, accept, url, onPick }) {
+      return h('label', { className: 'dsi-file-pick', title: label },
+        url
+          ? h('img', { className: 'dsi-file-thumb', src: url, alt: '' })
+          : h('span', { className: 'dsi-file-empty' }, '—'),
+        h('span', { className: 'dsi-file-label' }, label),
+        h('input', {
+          type: 'file',
+          accept,
+          className: 'dsi-file-input',
+          onChange: (event) => {
+            const file = event.target.files && event.target.files[0]
+            if (file) onPick(file)
+            event.target.value = ''
+          },
+        }),
+      )
+    }
+
+    function PositionEditor({ scene, images, slots, mode, tr, onChange }) {
+      const frameRef = useRef(null)
+      const drag = (event, tone) => {
+        if (!frameRef.current) return
+        event.preventDefault()
+        const rect = frameRef.current.getBoundingClientRect()
+        const move = (pointer) => {
+          const left = Math.max(2, Math.min(98, ((pointer.clientX - rect.left) / rect.width) * 100))
+          const bottom = Math.max(0, Math.min(70, ((rect.bottom - pointer.clientY) / rect.height) * 100))
+          onChange(tone, { left: Math.round(left * 10) / 10, bottom: Math.round(bottom * 10) / 10 })
+        }
+        const up = () => {
+          window.removeEventListener('pointermove', move)
+          window.removeEventListener('pointerup', up)
+        }
+        window.addEventListener('pointermove', move)
+        window.addEventListener('pointerup', up)
+        move(event)
+      }
+      return h('div', {
+        ref: frameRef,
+        className: 'dsi-position',
+        style: { aspectRatio: '5.128' },
+        title: tr('themeDrag'),
+      },
+        scene ? h('img', { className: 'dsi-position-bg', src: scene, alt: '' }) : null,
+        NPC_TONES.map((tone) => {
+          const slot = slots[mode][tone] || slots.idle[tone]
+          const url = images[tone]
+          return h('span', {
+            key: tone,
+            className: 'dsi-position-npc',
+            style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
+            onPointerDown: (event) => drag(event, tone),
+            title: tr('station.' + tone),
+          }, url
+            ? h('img', { src: url, alt: '', draggable: false })
+            : h('span', { className: 'dsi-position-fallback' }, tr('station.' + tone)))
+        }),
+      )
+    }
+
+    function ThemeEditor({ tr, onCancel, onDone }) {
+      const [draft, setDraft] = useState(() => ({
+        name: '',
+        description: '',
+        scene: null,
+        files: {},
+        slots: JSON.parse(JSON.stringify(FALLBACK_MANIFEST.slots)),
+        aspect: FALLBACK_MANIFEST.aspect,
+      }))
+      const [urls, setUrls] = useState({})
+      const [mode, setMode] = useState('idle')
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState('')
+
+      const setFile = (key, file) => {
+        setDraft((current) => ({ ...current, files: { ...current.files, [key]: file } }))
+        setUrls((current) => {
+          const next = { ...current }
+          if (next[key]) URL.revokeObjectURL(next[key])
+          next[key] = URL.createObjectURL(file)
+          return next
+        })
+      }
+
+      const setScene = (file) => {
+        setDraft((current) => ({ ...current, scene: file }))
+        setUrls((current) => {
+          const next = { ...current }
+          if (next.scene) URL.revokeObjectURL(next.scene)
+          next.scene = URL.createObjectURL(file)
+          return next
+        })
+        const probe = new Image()
+        probe.onload = () => {
+          if (probe.naturalWidth && probe.naturalHeight) {
+            setDraft((current) => ({ ...current, aspect: Math.round((probe.naturalWidth / probe.naturalHeight) * 1000) / 1000 }))
+          }
+        }
+        probe.src = URL.createObjectURL(file)
+      }
+
+      const move = (tone, slot) => {
+        setDraft((current) => {
+          const slots = {
+            idle: { ...current.slots.idle },
+            work: { ...current.slots.work },
+          }
+          slots[mode][tone] = { ...slots[mode][tone], ...slot }
+          return { ...current, slots }
+        })
+      }
+
+      const save = async () => {
+        if (busy) return
+        if (!draft.name.trim()) {
+          setError(tr('themeNeedName'))
+          return
+        }
+        if (!draft.scene) {
+          setError(tr('themeNeedScene'))
+          return
+        }
+        setBusy(true)
+        setError('')
+        try {
+          const id = 'local-' + Date.now()
+          const manifest = {
+            name: { zh: draft.name.trim() },
+            description: draft.description.trim() ? { zh: draft.description.trim() } : {},
+            default: false,
+            scene: 'scene.webp',
+            aspect: draft.aspect,
+            assets: FALLBACK_MANIFEST.assets,
+            slots: draft.slots,
+          }
+          const files = { scene: draft.scene }
+          for (const [key, file] of Object.entries(draft.files)) if (file) files[key] = file
+          await saveLocalThemeRecord({ id, manifest, files, createdAt: Date.now() })
+          const theme = { id, kind: 'local', manifest, urls: blotsToUrlsSafe(files) }
+          const themes = [...themeState.themes, theme]
+          try {
+            localStorage.setItem(THEME_PREF_KEY, id)
+          } catch {
+            /* private mode */
+          }
+          setThemeState({ ...themeState, themes, active: theme, ready: true })
+          onDone()
+        } catch {
+          setError(tr('themeFailed'))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const images = {}
+      for (const tone of NPC_TONES) images[tone] = urls[tone + '.' + mode] || urls[tone + '.idle'] || ''
+
+      return h('div', { className: 'dsi-theme-editor' },
+        h('div', { className: 'dsi-theme-head' },
+          h('button', { type: 'button', className: 'dsi-btn', onClick: onCancel }, '← ' + tr('themeBack')),
+          h('strong', null, tr('themeNew')),
+        ),
+        h('label', { className: 'dsi-field' },
+          h('span', null, tr('themeName')),
+          h('input', {
+            className: 'dsi-input',
+            value: draft.name,
+            placeholder: tr('themeName'),
+            onChange: (event) => setDraft((current) => ({ ...current, name: event.target.value })),
+          }),
+        ),
+        h('label', { className: 'dsi-field' },
+          h('span', null, tr('themeDesc')),
+          h('input', {
+            className: 'dsi-input',
+            value: draft.description,
+            placeholder: tr('themeDesc'),
+            onChange: (event) => setDraft((current) => ({ ...current, description: event.target.value })),
+          }),
+        ),
+        h('div', { className: 'dsi-field' },
+          h('span', null, tr('themeBackground')),
+          h(FilePick, {
+            label: tr('themeBackground'),
+            accept: 'image/*',
+            url: urls.scene || '',
+            onPick: setScene,
+          }),
+        ),
+        h('div', { className: 'dsi-field' },
+          h('span', null, tr('themePositions')),
+          h('div', { className: 'dsi-pos-tabs' },
+            h('button', {
+              type: 'button',
+              className: 'dsi-btn' + (mode === 'idle' ? ' is-active' : ''),
+              onClick: () => setMode('idle'),
+            }, tr('themeIdle')),
+            h('button', {
+              type: 'button',
+              className: 'dsi-btn' + (mode === 'work' ? ' is-active' : ''),
+              onClick: () => setMode('work'),
+            }, tr('themeWork')),
+          ),
+          h(PositionEditor, {
+            scene: urls.scene || '',
+            images,
+            slots: draft.slots,
+            mode,
+            tr,
+            onChange: move,
+          }),
+          h('span', { className: 'dsi-hint' }, tr('themeDrag')),
+        ),
+        h('div', { className: 'dsi-tone-grid' },
+          NPC_TONES.map((tone) => h('div', { key: tone, className: 'dsi-tone-row' },
+            h('span', { className: 'dsi-tone-name' }, tr('station.' + tone)),
+            h(FilePick, {
+              label: tr('themeIdle'),
+              accept: 'image/*',
+              url: urls[tone + '.idle'] || '',
+              onPick: (file) => setFile(tone + '.idle', file),
+            }),
+            h(FilePick, {
+              label: tr('themeWork'),
+              accept: 'image/*',
+              url: urls[tone + '.work'] || '',
+              onPick: (file) => setFile(tone + '.work', file),
+            }),
+            h(FilePick, {
+              label: tr('themeHead'),
+              accept: 'image/*',
+              url: urls[tone + '.head'] || '',
+              onPick: (file) => setFile(tone + '.head', file),
+            }),
+          )),
+        ),
+        error ? h('div', { className: 'dsi-theme-error' }, error) : null,
+        h('div', { className: 'dsi-theme-actions' },
+          h('button', { type: 'button', className: 'dsi-btn', onClick: onCancel }, tr('themeBack')),
+          h('button', {
+            type: 'button',
+            className: 'dsi-btn is-primary',
+            disabled: busy,
+            onClick: save,
+          }, busy ? tr('themeSaving') : tr('themeSave')),
+        ),
+      )
+    }
+
+    function ThemeStudio({ view, t }) {
+      const tr = typeof t === 'function' ? t : (key) => key
+      const state = useThemeState()
+      const [mode, setMode] = useState('home')
+      if (view === 'summary') {
+        return h('span', { className: 'dsi-theme-summary' }, tr('themeCurrent') + ': ' + themeDisplayName(state.active))
+      }
+      if (mode === 'pick') {
+        return h('div', { className: 'dsi-theme-page' },
+          h(StyleTag, { key: 'style' }),
+          h('div', { className: 'dsi-theme-head' },
+            h('button', { type: 'button', className: 'dsi-btn', onClick: () => setMode('home') }, '← ' + tr('themeBack')),
+            h('strong', null, tr('themeChange')),
+          ),
+          h('div', { className: 'dsi-theme-grid' },
+            state.themes.map((theme) => h('button', {
+              key: theme.id,
+              type: 'button',
+              className: 'dsi-theme-card',
+              'data-active': theme.id === state.active.id ? 'true' : 'false',
+              onClick: () => {
+                setActiveTheme(theme.id)
+                setMode('home')
+              },
+            },
+              h(ThemePreview, { theme, compact: true }),
+              h('span', { className: 'dsi-theme-card-name' }, themeDisplayName(theme)),
+              h('span', { className: 'dsi-theme-card-meta' },
+                theme.kind === 'local' ? tr('themeLocal') : theme.id,
+                theme.id === state.active.id ? ' · ' + tr('themeUsing') : '',
+              ),
+            )),
+          ),
+        )
+      }
+      if (mode === 'create') {
+        return h('div', { className: 'dsi-theme-page' },
+          h(StyleTag, { key: 'style' }),
+          h(ThemeEditor, {
+            tr,
+            onCancel: () => setMode('home'),
+            onDone: () => setMode('home'),
+          }),
+        )
+      }
+      return h('div', { className: 'dsi-theme-page' },
+        h(StyleTag, { key: 'style' }),
+        h('div', { className: 'dsi-theme-head' },
+          h('strong', null, tr('themeCurrent')),
+          h('span', { className: 'dsi-theme-name' }, themeDisplayName(state.active)),
+        ),
+        h(ThemePreview, { theme: state.active }),
+        h('div', { className: 'dsi-theme-actions' },
+          h('button', { type: 'button', className: 'dsi-btn', onClick: () => setMode('pick') }, tr('themeChange')),
+          h('button', { type: 'button', className: 'dsi-btn is-primary', onClick: () => setMode('create') }, tr('themeNew')),
+        ),
+      )
+    }
+
+    function blotsToUrlsSafe(files) {
+      const urls = {}
+      for (const [key, blob] of Object.entries(files || {})) {
+        if (typeof Blob !== 'undefined' && blob instanceof Blob) urls[key] = URL.createObjectURL(blob)
+      }
+      return urls
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -1013,6 +1563,11 @@ window.__ModuleLoader__.load({
         // The live "深度求索中" row is rendered by ChatView, not a slot of its own;
         // a silent session-scoped entry is mounted in the composer dock and portals
         // the workstation banner into `[data-chat-running]`.
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config',
+          key: '@local/dsh-inline-studio',
+          locale: NS,
+        }, ThemeStudio))
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
           name: 'conversation.composer.dock',
           id: 'dsh-inline-studio-running',

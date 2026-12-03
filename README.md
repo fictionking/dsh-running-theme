@@ -7,6 +7,7 @@
 
 - “正在深度求索”行 → 一条小镇街景 banner，8 个 NPC 直接站在街上（无标签/计数/计时），干活的那位切工作动画
 - 主题化：一个主题一个目录（`assets/themes/<id>/`），只改 `theme.json` + 换素材即可，详见 [themes/README.md](assets/themes/README.md)
+- 插件详情页内可直接预览、切换主题；也能“新建主题”，上传背景/动画/头像并拖动角色站位，不用手写 JSON（本地主题存 IndexedDB）
 - 8 个工位各有一个 Q 版 NPC（动森风）：banner 用全身透明 WebP，空闲/干活两套循环动画
 - 工具调用行 → 36px 圆形头像（按工位配色、带状态点），空闲/干活两套；执行中的调用切到干活头像
 - 思考正文 → 思考中的小人 + 原始思维链
@@ -23,6 +24,7 @@
 | `assets/themes/<id>/idle/` `work/` | 8 个工位的空闲/干活动画（透明 WebP） |
 | `assets/themes/<id>/heads/` `heads-work/` | 列表圆形头像（正圆已烘焙，WebP 动图） |
 | `assets/themes/registry.svg` | 由 Host 扫描生成（内容是 JSON），客户端只读这个 |
+| `assets/preview-theme.png` | 主题管理界面预览 |
 
 ## 状态（2026-12-03）
 

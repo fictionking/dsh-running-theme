@@ -60,3 +60,5 @@ assets/themes/
 4. 跑一次 `npm run themes`（或重启 DSH，Host 启动时会自动重建 `registry.svg`）。
 
 想换回其它主题：把目标主题的 `default` 设为 `true`，其余改成 `false`，再跑 `npm run themes` / 重启。
+
+也可以在 **插件详情页 → 主题** 里直接切换；「新建主题」支持上传背景、8 组空闲/干活/头像并拖动站位，保存后立即启用。这种方式创建的是**本地主题**（浏览器 IndexedDB，仅当前 profile），不会自动写入这个目录；要共享/跨机器使用仍按上面的目录方式落盘。

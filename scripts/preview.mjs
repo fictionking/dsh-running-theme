@@ -69,6 +69,23 @@ const t = (key) => ({
   'station.web': '网络',
   'station.agent': '代理',
   'station.plan': '计划',
+  theme: '主题',
+  themeCurrent: '当前主题',
+  themeChange: '更换主题',
+  themeNew: '新建主题',
+  themeBack: '返回',
+  themeSave: '保存并启用',
+  themeName: '名称',
+  themeDesc: '介绍',
+  themeBackground: '背景图',
+  themeIdle: '空闲',
+  themeWork: '干活',
+  themeHead: '头像',
+  themePositions: '人物位置',
+  themeDrag: '拖动人物调整站位',
+  themeLocal: '本地主题',
+  themeUsing: '使用中',
+  themeSaving: '保存中…',
 }[key] || key)
 
 const prepared = {
@@ -211,6 +228,51 @@ async function renderBanner() {
 
 const banner = await renderBanner()
 
+const Studio = registrations.find((row) => row.options.name === 'plugins.bundle.config').component
+
+/** Mount the theme studio, optionally clicking a button, and return its markup. */
+async function renderStudio(clickIndex) {
+  const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    observer: Object.getOwnPropertyDescriptor(globalThis, 'MutationObserver'),
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  try {
+    const { createRoot } = require('react-dom/client')
+    const { act } = React
+    const container = dom.window.document.getElementById('app')
+    const reactRoot = createRoot(container)
+    await act(async () => { reactRoot.render(React.createElement(Studio, { view: 'page', t })) })
+    if (clickIndex !== undefined) {
+      const buttons = [...container.querySelectorAll('button')]
+      const target = buttons.filter((button) => button.textContent !== '← 返回')[clickIndex]
+      if (target) await act(async () => { target.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
+    }
+    const html = container.innerHTML
+    await act(async () => { reactRoot.unmount() })
+    return html
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+    if (previous.observer === undefined) delete globalThis.MutationObserver
+    else Object.defineProperty(globalThis, 'MutationObserver', previous.observer)
+  }
+}
+
+const studioHome = await renderStudio()
+const studioPick = await renderStudio(0)
+const studioCreate = await renderStudio(1)
+
+
 const panel = (title, inner, dark) => `
 <section class="panel ${dark ? 'dark' : 'light'}">
   <div class="panel-title">${title}</div>
@@ -241,5 +303,10 @@ writeFileSync(join(root, 'assets', 'preview.html'), page('静态渲染预览', [
 ]))
 writeFileSync(join(root, 'assets', 'preview-expanded.html'), page('展开态预览', [
   panel('点开 chip：参数 / 结果 / 动作 · 亮色', expanded, false),
+]))
+writeFileSync(join(root, 'assets', 'preview-theme.html'), page('主题管理预览', [
+  panel('插件详情 · 当前主题', studioHome, false),
+  panel('更换主题 · 全部主题', studioPick, false),
+  panel('新建主题 · 上传与拖动定位', studioCreate, false),
 ]))
 console.log('wrote assets/preview.html and assets/preview-expanded.html')

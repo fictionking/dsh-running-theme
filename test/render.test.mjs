@@ -29,6 +29,10 @@ const ZH = {
   noOutput: '暂无输出',
   thinking: '思考过程',
   chars: '字',
+  theme: '主题',
+  themeCurrent: '当前主题',
+  themeChange: '更换主题',
+  themeNew: '新建主题',
 }
 const t = (key) => ZH[key] ?? key
 
@@ -370,4 +374,18 @@ test('live banner paints the town scene without labels', async () => {
     if (previous.observer === undefined) delete globalThis.MutationObserver
     else Object.defineProperty(globalThis, 'MutationObserver', previous.observer)
   }
+})
+
+
+test('theme studio renders on the bundle config slot', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
+  assert.equal(entry(registrations, (row) => row.options.name === 'plugins.bundle.config').options.key, '@local/dsh-inline-studio')
+  const page = renderToStaticMarkup(React.createElement(Studio, { view: 'page', t }))
+  assert.match(page, /当前主题/)
+  assert.match(page, /更换主题/)
+  assert.match(page, /新建主题/)
+  assert.match(page, /dsi-theme-preview/)
+  const summary = renderToStaticMarkup(React.createElement(Studio, { view: 'summary', t }))
+  assert.match(summary, /当前主题/)
 })
