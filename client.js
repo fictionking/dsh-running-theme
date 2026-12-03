@@ -64,7 +64,7 @@ window.__ModuleLoader__.load({
 .dsi-root{display:flex;flex-direction:column;gap:6px;min-width:0}
 .dsi-row{display:flex;align-items:center;flex-wrap:wrap;gap:2px;min-height:26px;row-gap:4px}
 .dsi-chip-wrap{display:inline-flex;flex:none;max-width:260px}
-.dsi-chip{display:inline-flex;align-items:center;gap:5px;max-width:260px;padding:1px 8px 1px 3px;border:1px solid transparent;border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer;line-height:1;overflow:hidden}
+.dsi-chip{display:inline-flex;align-items:center;gap:5px;max-width:260px;padding:1px 8px 1px 2px;border:1px solid transparent;border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer;line-height:1;overflow:hidden}
 .dsi-chip:hover{border-color:var(--dsw-alias-border-l2, rgba(128,128,128,.35))}
 .dsi-chip[aria-expanded='true']{border-color:var(--dsw-alias-border-l2, rgba(128,128,128,.55))}
 .dsi-chip-label{font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -493,7 +493,7 @@ window.__ModuleLoader__.load({
           title: label + ' · ' + t(status.key),
           onClick: () => onSelect(callId),
         },
-          h(Avatar, { tone: toneOf(name), state: status.state, size: entry.depth > 0 ? 30 : 36 }),
+          h(Avatar, { tone: toneOf(name), state: status.state, size: entry.depth > 0 ? 14 : 16 }),
           entry.depth > 0 ? h('span', { className: 'dsi-branch' }, '↳') : null,
           h('span', { className: 'dsi-chip-label' }, label),
           h('span', { className: 'dsi-dot', 'data-state': status.state, 'aria-hidden': 'true' }),
