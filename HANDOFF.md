@@ -70,7 +70,7 @@
 
 ## 主题化（2026-12-03 追加）
 
-- 目录：`assets/themes/<id>/` 下放 `theme.json`、`scene.webp`、`idle/`、`work/`、`heads/`、`heads-work/`（全部 WebP，背景/头像也可动）。`theme.json` 描述多语言名称/介绍、`default`、背景文件与宽高比、素材路径模板 `{tone}`、以及 `slots.idle` / `slots.work` 里 8 个工位的 `left/bottom/height` 百分比。
+- 目录：`assets/themes/<id>/` 下放 `theme.json`、`scene.webp`、`idle/`、`work/`、`heads/`、`heads-work/`（PNG / WebP 均可，动画可选；`.webp` 缺失会在 `<img>` onError 时自动试 `.png`，反之亦然）。`theme.json` 描述多语言名称/介绍、`default`、背景文件与宽高比、素材路径模板 `{tone}`、以及 `slots.idle` / `slots.work` 里 8 个工位的 `left/bottom/height` 百分比。
 - Host 半边 `index.js` 启动时扫 `assets/themes/*/theme.json`，写 `assets/themes/registry.svg`（内容是 JSON；因为客户端 asset 路由只放行图片扩展名，JSON 会被 404，所以借 `.svg` 后缀传 JSON 文本）；`npm run themes` 可手动重建。
 - Client 半边启动时 `fetch(plugins/@local/dsh-inline-studio/assets/themes/registry.svg, {cache:'no-store'})` 读文本再 `JSON.parse`，取 `active` 主题；拿不到就用内置的 `FALLBACK_MANIFEST`（与 animal-crossing 一致），所以测试/preview 不需要 fetch。
 - 组件全部通过 `useTheme()` 读主题：`themeImage()` 拼素材 URL，`themeScene()` 拼背景，`themeSlot()` 决定 idle/work 位置，`themeLabel()` 用 `navigator.language` 取名称/介绍（挂在场景的 title 上）。

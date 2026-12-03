@@ -599,6 +599,13 @@ window.__ModuleLoader__.load({
         || FALLBACK_MANIFEST.slots.idle[tone]
     }
 
+    function swapImageExtension(url) {
+      if (!url) return ''
+      if (/\.webp$/i.test(url)) return url.replace(/\.webp$/i, '.png')
+      if (/\.png$/i.test(url)) return url.replace(/\.png$/i, '.webp')
+      return ''
+    }
+
     function openThemeDb() {
       return new Promise((resolve, reject) => {
         if (typeof indexedDB === 'undefined') {
@@ -729,12 +736,18 @@ window.__ModuleLoader__.load({
     }
 
     function Sprite({ tone, state, size }) {
-      const [failed, setFailed] = useState(false)
       const theme = useTheme()
       const className = 'dsi-sprite' + (state ? ' is-' + state : '')
       const active = state === 'running' || state === 'preparing' || state === 'thinking'
       const work = themeImage(theme, 'work', tone)
-      const url = active && work ? work : themeImage(theme, 'idle', tone)
+      const primary = active && work ? work : themeImage(theme, 'idle', tone)
+      const [fallback, setFallback] = useState('')
+      const [failed, setFailed] = useState(false)
+      useEffect(() => {
+        setFallback('')
+        setFailed(false)
+      }, [primary])
+      const url = fallback || primary
       if (url && !failed) {
         return h('span', { className, style: { width: size, height: size } },
           h('img', {
@@ -745,7 +758,11 @@ window.__ModuleLoader__.load({
             alt: '',
             draggable: false,
             decoding: 'async',
-            onError: () => setFailed(true),
+            onError: () => {
+              const alternate = swapImageExtension(primary)
+              if (!fallback && alternate) setFallback(alternate)
+              else setFailed(true)
+            },
           }),
         )
       }
@@ -761,7 +778,13 @@ window.__ModuleLoader__.load({
       const style = { width: size, height: size }
       const active = state === 'running' || state === 'preparing' || state === 'thinking'
       const work = themeImage(theme, 'headWork', tone)
-      const url = active && work ? work : themeImage(theme, 'head', tone)
+      const primary = active && work ? work : themeImage(theme, 'head', tone)
+      const [fallback, setFallback] = useState('')
+      useEffect(() => {
+        setFallback('')
+        setFailed(false)
+      }, [primary])
+      const url = fallback || primary
       if (url && !failed) {
         return h('span', { className, style },
           h('img', {
@@ -770,7 +793,11 @@ window.__ModuleLoader__.load({
             alt: '',
             draggable: false,
             decoding: 'async',
-            onError: () => setFailed(true),
+            onError: () => {
+              const alternate = swapImageExtension(primary)
+              if (!fallback && alternate) setFallback(alternate)
+              else setFailed(true)
+            },
           }),
         )
       }
@@ -1091,6 +1118,25 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function SceneBackdrop({ theme }) {
+      const primary = themeScene(theme)
+      const [fallback, setFallback] = useState('')
+      useEffect(() => { setFallback('') }, [primary])
+      const src = fallback || primary
+      if (!src) return null
+      return h('img', {
+        className: 'dsi-scene-bg',
+        src,
+        alt: '',
+        draggable: false,
+        decoding: 'async',
+        onError: () => {
+          const alternate = swapImageExtension(primary)
+          if (!fallback && alternate) setFallback(alternate)
+        },
+      })
+    }
+
     function RunningScene({ stations, tr }) {
       const theme = useTheme()
       const aspect = theme.manifest && theme.manifest.aspect ? String(theme.manifest.aspect) : '5.128'
@@ -1101,13 +1147,7 @@ window.__ModuleLoader__.load({
         style: { aspectRatio: aspect },
       },
         h(StyleTag, { key: 'style' }),
-        h('img', {
-          className: 'dsi-scene-bg',
-          src: themeScene(theme),
-          alt: '',
-          draggable: false,
-          decoding: 'async',
-        }),
+        h(SceneBackdrop, { theme }),
         h('span', { className: 'dsi-visually-hidden', role: 'status', 'aria-live': 'polite' }, tr('working')),
         NPC_TONES.map((tone) => {
           const station = stations.find((value) => value.tone === tone)

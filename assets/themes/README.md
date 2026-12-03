@@ -8,9 +8,9 @@ assets/themes/
   <id>/
     theme.json
     scene.webp           # 背景图（已裁掉空白；可以是动图）
-    idle/<tone>.webp     # 空闲动画（透明、循环）
-    work/<tone>.webp     # 干活动画（透明、循环）
-    heads/<tone>.webp    # 列表圆形头像（正圆已烘焙；可以是动图）
+    idle/<tone>.webp     # 空闲图/动画（PNG 也可以，动画可选）
+    work/<tone>.webp     # 干活图/动画（PNG 也可以）
+    heads/<tone>.webp    # 列表圆形头像（PNG 也可以，动图可选）
     heads-work/<tone>.webp
     source-sheet.jpg     # 可选：原始九宫格，方便重切
 ```
@@ -49,14 +49,14 @@ assets/themes/
 - `name` / `description`：每种语言一行，客户端按 `navigator.language` 取，缺省回退 `en` → `zh`。
 - `default`：同一时间只应有一个 `true`；没有时选按目录名排序的第一个。
 - `scene`：背景图文件名；`aspect` 是宽/高（我们的图是 1600×312 ≈ 5.128），决定 banner 高度。
-- `assets`：素材路径模板，`{tone}` 会替换成上面 8 个工位；换主题时可以改子目录名。
+- `assets`：素材路径模板，`{tone}` 会替换成上面 8 个工位；换主题时可以改子目录名。PNG / WebP 均可，静态图不需要动画。
 - `slots.idle` / `slots.work`：人物在背景图里的位置，单位是百分比；`left` 是中心点，`bottom` 是脚底，`height` 是人物高度。8 个工位都要有，缺的会回退到 `idle` 或内置默认值。
 
 ## 加一个主题
 
 1. 复制 `assets/themes/animal-crossing` 成 `assets/themes/<新id>`。
 2. 改 `theme.json` 的 `name`、`description`、`slots`（以及 `default: true`）。
-3. 替换 `scene.webp`、`idle/`、`work/`、`heads/`、`heads-work/` 里的文件，文件名保持 `<tone>`；全部用 WebP，背景和头像也可以放动图。
+3. 替换 `scene.webp`、`idle/`、`work/`、`heads/`、`heads-work/` 里的文件，文件名保持 `<tone>`；**PNG / WebP 都支持，动画不是必须的**（静态 PNG 也能用；路径写 `.webp` 但只放了 `.png` 时客户端会自动回退到 `.png`，反之亦然）。
 4. 跑一次 `npm run themes`（或重启 DSH，Host 启动时会自动重建 `registry.svg`）。
 
 想换回其它主题：把目标主题的 `default` 设为 `true`，其余改成 `false`，再跑 `npm run themes` / 重启。

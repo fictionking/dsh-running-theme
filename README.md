@@ -21,8 +21,8 @@
 | `conversation.chat.reasoning.body`（priority 50） | 替换思考正文（官方 100，CoT 翻译 0） |
 | `conversation.composer.dock`（静默宿主） | 把工位 banner portal 进 ChatView 的 `[data-chat-running]` 行 |
 | `assets/themes/<id>/theme.json` | 主题描述：多语言名称/介绍、背景、素材路径、两种状态的位置 |
-| `assets/themes/<id>/idle/` `work/` | 8 个工位的空闲/干活动画（透明 WebP） |
-| `assets/themes/<id>/heads/` `heads-work/` | 列表圆形头像（正圆已烘焙，WebP 动图） |
+| `assets/themes/<id>/idle/` `work/` | 8 个工位的空闲/干活图（PNG 或 WebP，动画可选） |
+| `assets/themes/<id>/heads/` `heads-work/` | 列表圆形头像（PNG 或 WebP，动画可选） |
 | `assets/themes/registry.svg` | 由 Host 扫描生成（内容是 JSON），客户端只读这个 |
 | `assets/preview-theme.png` | 主题管理界面预览 |
 
