@@ -296,7 +296,7 @@ test('chips use the packaged circular head when asset resolution is available', 
   const ToolStudio = entry(registrations, (row) => row.options.key === 'tool-call').component
   const html = renderToStaticMarkup(React.createElement(ToolStudio, props(fixture.bash)))
   assert.match(html, /class="dsi-avatar-img"/)
-  assert.match(html, /src="\/plugins\/@local\/dsh-inline-studio\/assets\/npc\/shell-head\.png"/)
+  assert.match(html, /src="\/plugins\/@local\/dsh-inline-studio\/assets\/themes\/animal-crossing\/heads\/shell\.png"/)
 })
 
 
@@ -315,7 +315,7 @@ test('running calls switch to the work avatar', async () => {
   }
   const html = renderToStaticMarkup(React.createElement(ToolStudio, props(running)))
   assert.match(html, /class="dsi-avatar is-running"/)
-  assert.match(html, /shell-head-work\.webp/)
+  assert.match(html, /heads-work\/shell\.webp/)
 })
 
 

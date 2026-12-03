@@ -337,45 +337,105 @@ window.__ModuleLoader__.load({
     }
 
     const NPC_TONES = ['think', 'shell', 'read', 'write', 'search', 'web', 'agent', 'plan']
-    function assetUrl(name) {
+
+    function assetUrl(relative) {
       try {
         return typeof require.asset === 'function'
-          ? require.asset('plugins/@local/dsh-inline-studio/assets/npc/' + name)
+          ? require.asset('plugins/@local/dsh-inline-studio/assets/' + relative)
           : ''
       } catch {
         return ''
       }
     }
 
-    const NPC_IMAGES = (() => {
-      const map = {}
-      for (const tone of NPC_TONES) map[tone] = assetUrl(tone + '-idle.webp')
-      return map
-    })()
+    // Inline mirror of assets/themes/animal-crossing/theme.json. Used before the
+    // registry arrives, and in tests/previews that cannot fetch.
+    const FALLBACK_MANIFEST = {
+      name: { zh: '动物森友会', en: 'Animal Crossing' },
+      description: { zh: '8 位村民在小镇商店街上班。', en: 'Eight villagers work along a cozy shop street.' },
+      scene: 'scene.png',
+      aspect: 5.128,
+      assets: {
+        idle: 'idle/{tone}.webp',
+        work: 'work/{tone}.webp',
+        head: 'heads/{tone}.png',
+        headWork: 'heads-work/{tone}.webp',
+      },
+      slots: {
+        idle: {
+          think: { left: 7, bottom: 8, height: 38 },
+          shell: { left: 19, bottom: 5, height: 42 },
+          read: { left: 31, bottom: 9, height: 40 },
+          write: { left: 43, bottom: 5, height: 41 },
+          search: { left: 55, bottom: 8, height: 40 },
+          web: { left: 67, bottom: 5, height: 42 },
+          agent: { left: 79, bottom: 9, height: 38 },
+          plan: { left: 91, bottom: 6, height: 40 },
+        },
+        work: {
+          think: { left: 7, bottom: 9, height: 38 },
+          shell: { left: 19, bottom: 6, height: 42 },
+          read: { left: 31, bottom: 10, height: 40 },
+          write: { left: 43, bottom: 6, height: 41 },
+          search: { left: 55, bottom: 9, height: 40 },
+          web: { left: 67, bottom: 6, height: 42 },
+          agent: { left: 79, bottom: 10, height: 38 },
+          plan: { left: 91, bottom: 7, height: 40 },
+        },
+      },
+    }
 
-    const NPC_WORK = (() => {
-      const map = {}
-      for (const tone of NPC_TONES) map[tone] = assetUrl(tone + '-work.webp')
-      return map
-    })()
+    const DEFAULT_THEME = {
+      id: 'animal-crossing',
+      base: 'themes/animal-crossing/',
+      manifest: FALLBACK_MANIFEST,
+    }
 
-    const NPC_HEADS = (() => {
-      const map = {}
-      for (const tone of NPC_TONES) map[tone] = assetUrl(tone + '-head.png')
-      return map
-    })()
+    const themeListeners = new Set()
+    let currentTheme = DEFAULT_THEME
 
-    const NPC_HEAD_WORK = (() => {
-      const map = {}
-      for (const tone of NPC_TONES) map[tone] = assetUrl(tone + '-head-work.webp')
-      return map
-    })()
+    function getTheme() {
+      return currentTheme
+    }
 
-    const SCENE_IMAGE = assetUrl('scene.png')
+    function themeLabel(theme) {
+      const manifest = theme.manifest || {}
+      let lang = 'en'
+      try {
+        lang = String(navigator.language || 'en').split('-')[0]
+      } catch {
+        /* keep English */
+      }
+      const pick = (map) => {
+        if (!map || typeof map !== 'object') return ''
+        return map[lang] || map.en || map.zh || Object.values(map).find((value) => typeof value === 'string') || ''
+      }
+      const name = pick(manifest.name)
+      const description = pick(manifest.description)
+      return description ? name + ' · ' + description : name
+    }
 
-    function preloadNpcAssets() {
-      if (typeof Image !== 'function') return
-      for (const url of [SCENE_IMAGE]) {
+    let thinkPainter = null
+    function setTheme(next) {
+      currentTheme = next
+      preloadTheme(next)
+      for (const listener of themeListeners) listener()
+      if (thinkPainter !== null) thinkPainter()
+    }
+
+    function preloadTheme(theme) {
+      if (typeof Image !== 'function' || theme.id === preloadedTheme) return
+      preloadedTheme = theme.id
+      const urls = [themeScene(theme)]
+      for (const tone of NPC_TONES) {
+        urls.push(
+          themeImage(theme, 'idle', tone),
+          themeImage(theme, 'work', tone),
+          themeImage(theme, 'head', tone),
+          themeImage(theme, 'headWork', tone),
+        )
+      }
+      for (const url of urls) {
         if (!url) continue
         try {
           const image = new Image()
@@ -385,18 +445,66 @@ window.__ModuleLoader__.load({
           /* preload is best effort */
         }
       }
-      for (const tone of NPC_TONES) {
-        for (const url of [NPC_IMAGES[tone], NPC_WORK[tone], NPC_HEADS[tone], NPC_HEAD_WORK[tone]]) {
-          if (!url) continue
+    }
+
+    let preloadedTheme = ''
+
+    function useTheme() {
+      return React.useSyncExternalStore(
+        (listener) => {
+          themeListeners.add(listener)
+          return () => themeListeners.delete(listener)
+        },
+        getTheme,
+        getTheme,
+      )
+    }
+
+    function themePath(theme, relative) {
+      return relative ? assetUrl(theme.base + relative) : ''
+    }
+
+    function themeImage(theme, kind, tone) {
+      const manifest = theme.manifest || {}
+      const assets = manifest.assets || FALLBACK_MANIFEST.assets
+      const pattern = assets[kind] || FALLBACK_MANIFEST.assets[kind]
+      return pattern ? themePath(theme, pattern.replaceAll('{tone}', tone)) : ''
+    }
+
+    function themeScene(theme) {
+      return themePath(theme, (theme.manifest && theme.manifest.scene) || 'scene.png')
+    }
+
+    function themeSlot(theme, tone, active) {
+      const slots = (theme.manifest && theme.manifest.slots) || FALLBACK_MANIFEST.slots
+      return (active ? slots.work : slots.idle)?.[tone]
+        || slots.idle?.[tone]
+        || FALLBACK_MANIFEST.slots.idle[tone]
+    }
+
+    let themeRequested = false
+    function loadThemes() {
+      if (themeRequested || typeof fetch !== 'function') return
+      const url = assetUrl('themes/registry.svg')
+      if (!url) return
+      themeRequested = true
+      fetch(url, { cache: 'no-store' })
+        .then((response) => (response.ok ? response.text() : ''))
+        .then((text) => {
+          if (!text) return null
           try {
-            const image = new Image()
-            image.decoding = 'async'
-            image.src = url
+            return JSON.parse(text)
           } catch {
-            /* preload is best effort */
+            return null
           }
-        }
-      }
+        })
+        .then((registry) => {
+          if (!registry || !registry.themes) return
+          const manifest = registry.themes[registry.active]
+          if (!manifest) return
+          setTheme({ id: registry.active, base: 'themes/' + registry.active + '/', manifest })
+        })
+        .catch(() => {})
     }
 
     function SpriteFallback({ tone, size }) {
@@ -427,9 +535,11 @@ window.__ModuleLoader__.load({
 
     function Sprite({ tone, state, size }) {
       const [failed, setFailed] = useState(false)
+      const theme = useTheme()
       const className = 'dsi-sprite' + (state ? ' is-' + state : '')
       const active = state === 'running' || state === 'preparing' || state === 'thinking'
-      const url = active && NPC_WORK[tone] ? NPC_WORK[tone] : NPC_IMAGES[tone]
+      const work = themeImage(theme, 'work', tone)
+      const url = active && work ? work : themeImage(theme, 'idle', tone)
       if (url && !failed) {
         return h('span', { className, style: { width: size, height: size } },
           h('img', {
@@ -451,10 +561,12 @@ window.__ModuleLoader__.load({
 
     function Avatar({ tone, size, state }) {
       const [failed, setFailed] = useState(false)
+      const theme = useTheme()
       const className = 'dsi-avatar' + (state ? ' is-' + state : '')
       const style = { width: size, height: size }
       const active = state === 'running' || state === 'preparing' || state === 'thinking'
-      const url = active ? (NPC_HEAD_WORK[tone] || NPC_HEADS[tone]) : NPC_HEADS[tone]
+      const work = themeImage(theme, 'headWork', tone)
+      const url = active && work ? work : themeImage(theme, 'head', tone)
       if (url && !failed) {
         return h('span', { className, style },
           h('img', {
@@ -712,21 +824,12 @@ window.__ModuleLoader__.load({
       return mount
     }
 
-    const SCENE_SLOTS = [
-      { tone: 'think', left: 7, bottom: 8, height: 38 },
-      { tone: 'shell', left: 19, bottom: 5, height: 42 },
-      { tone: 'read', left: 31, bottom: 9, height: 40 },
-      { tone: 'write', left: 43, bottom: 5, height: 41 },
-      { tone: 'search', left: 55, bottom: 8, height: 40 },
-      { tone: 'web', left: 67, bottom: 5, height: 42 },
-      { tone: 'agent', left: 79, bottom: 9, height: 38 },
-      { tone: 'plan', left: 91, bottom: 6, height: 40 },
-    ]
-
     function SceneNpc({ tone, state }) {
       const [failed, setFailed] = useState(false)
+      const theme = useTheme()
       const active = state === 'running' || state === 'thinking'
-      const url = active && NPC_WORK[tone] ? NPC_WORK[tone] : NPC_IMAGES[tone]
+      const work = themeImage(theme, 'work', tone)
+      const url = active && work ? work : themeImage(theme, 'idle', tone)
       if (url && !failed) {
         return h('img', {
           className: 'dsi-scene-img',
@@ -742,10 +845,12 @@ window.__ModuleLoader__.load({
 
     /** Decorate the shipped reasoning rows (assistant-step) with the think avatar. */
     function decorateThinkRows() {
-      if (typeof document === 'undefined' || !NPC_HEADS.think) return undefined
+      if (typeof document === 'undefined' || !themeImage(getTheme(), 'head', 'think')) return undefined
       let frame = 0
       const paint = () => {
         frame = 0
+        const head = themeImage(getTheme(), 'head', 'think')
+        if (!head) return
         for (const row of document.querySelectorAll('[data-variant="think"]')) {
           const disclosure = row.querySelector('[data-disclosure-row]')
           const first = disclosure === null ? null : disclosure.firstElementChild
@@ -761,14 +866,15 @@ window.__ModuleLoader__.load({
           first.style.display = 'inline-flex'
           first.style.alignItems = 'center'
           first.style.justifyContent = 'center'
-          if (first.querySelector('.dsi-think-avatar') === null) {
-            const avatar = document.createElement('img')
-            avatar.src = NPC_HEADS.think
+          let avatar = first.querySelector('.dsi-think-avatar')
+          if (avatar === null) {
+            avatar = document.createElement('img')
             avatar.alt = ''
             avatar.className = 'dsi-think-avatar'
             avatar.draggable = false
             first.insertBefore(avatar, first.firstChild)
           }
+          if (avatar.getAttribute('src') !== head) avatar.setAttribute('src', head)
         }
       }
       const schedule = () => {
@@ -778,9 +884,11 @@ window.__ModuleLoader__.load({
           : setTimeout(paint, 16)
       }
       paint()
+      thinkPainter = paint
       const observer = new MutationObserver(schedule)
       observer.observe(document.body, { childList: true, subtree: true })
       return () => {
+        if (thinkPainter === paint) thinkPainter = null
         observer.disconnect()
         if (frame === 0) return
         if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
@@ -789,27 +897,35 @@ window.__ModuleLoader__.load({
     }
 
     function RunningScene({ stations, tr }) {
-      return h('div', { className: 'dsi-scene' },
+      const theme = useTheme()
+      const aspect = theme.manifest && theme.manifest.aspect ? String(theme.manifest.aspect) : '5.128'
+      return h('div', {
+        className: 'dsi-scene',
+        'data-theme': theme.id,
+        title: themeLabel(theme),
+        style: { aspectRatio: aspect },
+      },
         h(StyleTag, { key: 'style' }),
         h('img', {
           className: 'dsi-scene-bg',
-          src: SCENE_IMAGE,
+          src: themeScene(theme),
           alt: '',
           draggable: false,
           decoding: 'async',
         }),
         h('span', { className: 'dsi-visually-hidden', role: 'status', 'aria-live': 'polite' }, tr('working')),
-        SCENE_SLOTS.map((slot) => {
-          const station = stations.find((value) => value.tone === slot.tone)
+        NPC_TONES.map((tone) => {
+          const station = stations.find((value) => value.tone === tone)
           const active = station !== undefined && station.running
+          const slot = themeSlot(theme, tone, active)
           return h('span', {
-            key: slot.tone,
+            key: tone,
             className: 'dsi-scene-npc',
             'data-active': active ? 'true' : 'false',
             style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
           }, h(SceneNpc, {
-            tone: slot.tone,
-            state: active ? (slot.tone === 'think' ? 'thinking' : 'running') : '',
+            tone,
+            state: active ? (tone === 'think' ? 'thinking' : 'running') : '',
           }))
         }),
       )
@@ -817,6 +933,8 @@ window.__ModuleLoader__.load({
 
     function RunningBannerView({ useChat, t }) {
       const tr = typeof t === 'function' ? t : (key) => key
+      const theme = useTheme()
+      const scene = themeScene(theme)
       const snapshot = useChat((value) => value)
       const open = openTurnOf(snapshot)
       const startTime = open && open.start ? open.start.time : undefined
@@ -834,7 +952,7 @@ window.__ModuleLoader__.load({
       const mount = useRunningHost()
       if (mount === null) return null
       const clock = typeof startTime === 'number' ? formatClock(startTime, now) : ''
-      if (SCENE_IMAGE) {
+      if (scene) {
         return ReactDom.createPortal(h(RunningScene, { stations, tr }), mount)
       }
       return ReactDom.createPortal(
@@ -871,7 +989,8 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        preloadNpcAssets()
+        preloadTheme(getTheme())
+        loadThemes()
         ctx.effect(() => decorateThinkRows(), 'dsh-inline-studio: think avatars')
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-inline-studio: dictionaries')
         // Shadow the whole tool-call subtree: ui-tool registers this key at 0 and

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build per-workstation idle WebPs from the generated 3x3 idle video.
 
-Usage: python3 scripts/build-npc-idle.py <input.mp4> [out-dir]
+Usage: python3 scripts/build-npc-idle.py <input.mp4> [theme-dir]
+
+Writes <theme-dir>/<suffix>/<tone>.webp (suffix = NPC_SUFFIX, default idle).
 
 Pipeline per cell: crop the 3x3 cell -> per-frame background key (flood fill
 from the corners) -> union bbox with a fixed crop (no jitter) -> premultiplied
@@ -65,7 +67,10 @@ def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     source = sys.argv[1]
-    out_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "..", "assets", "npc")
+    theme_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
+        os.path.dirname(__file__), "..", "assets", "themes", "animal-crossing"
+    )
+    out_dir = os.path.join(theme_dir, SUFFIX)
     os.makedirs(out_dir, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -116,7 +121,7 @@ def main():
             crop = (int(cx - side / 2), int(cy - side / 2), int(cx + side / 2), int(cy + side / 2))
 
             frames = [premul_resize(k.crop(crop), SIZE) for k in keyed_frames]
-            path = os.path.join(out_dir, f"{name}-{SUFFIX}.webp")
+            path = os.path.join(out_dir, f"{name}.webp")
             frames[0].save(
                 path, save_all=True, append_images=frames[1:],
                 duration=round(1000 / FPS), loop=0, format="WEBP",

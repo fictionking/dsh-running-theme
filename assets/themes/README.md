@@ -1,0 +1,62 @@
+# Themes
+
+每个子目录就是一个主题，客户端只读 `registry.svg`，所以加主题 = 新建目录 + 写 `theme.json` + 放素材。
+
+```
+assets/themes/
+  registry.svg           # 自动生成（内容是 JSON），不要手改
+  <id>/
+    theme.json
+    scene.png            # 背景图（已裁掉空白）
+    idle/<tone>.webp     # 空闲动画（透明、循环）
+    work/<tone>.webp     # 干活动画（透明、循环）
+    heads/<tone>.png     # 列表圆形头像（正圆已烘焙）
+    heads-work/<tone>.webp
+    source-sheet.jpg     # 可选：原始九宫格，方便重切
+```
+
+`<tone>` 固定 8 个：`think`、`shell`、`read`、`write`、`search`、`web`、`agent`、`plan`。
+
+## theme.json
+
+```json
+{
+  "name": { "zh": "动物森友会", "en": "Animal Crossing", "ja": "どうぶつの森" },
+  "description": {
+    "zh": "8 位村民在小镇商店街上班，发呆和干活都在同一条街上。",
+    "en": "Eight villagers work along a cozy shop street."
+  },
+  "default": true,
+  "scene": "scene.png",
+  "aspect": 5.128,
+  "assets": {
+    "idle": "idle/{tone}.webp",
+    "work": "work/{tone}.webp",
+    "head": "heads/{tone}.png",
+    "headWork": "heads-work/{tone}.webp"
+  },
+  "slots": {
+    "idle": {
+      "think": { "left": 7, "bottom": 8, "height": 38 }
+    },
+    "work": {
+      "think": { "left": 7, "bottom": 9, "height": 38 }
+    }
+  }
+}
+```
+
+- `name` / `description`：每种语言一行，客户端按 `navigator.language` 取，缺省回退 `en` → `zh`。
+- `default`：同一时间只应有一个 `true`；没有时选按目录名排序的第一个。
+- `scene`：背景图文件名；`aspect` 是宽/高（我们的图是 1600×312 ≈ 5.128），决定 banner 高度。
+- `assets`：素材路径模板，`{tone}` 会替换成上面 8 个工位；换主题时可以改子目录名。
+- `slots.idle` / `slots.work`：人物在背景图里的位置，单位是百分比；`left` 是中心点，`bottom` 是脚底，`height` 是人物高度。8 个工位都要有，缺的会回退到 `idle` 或内置默认值。
+
+## 加一个主题
+
+1. 复制 `assets/themes/animal-crossing` 成 `assets/themes/<新id>`。
+2. 改 `theme.json` 的 `name`、`description`、`slots`（以及 `default: true`）。
+3. 替换 `scene.png`、`idle/`、`work/`、`heads/`、`heads-work/` 里的文件，文件名保持 `<tone>`。
+4. 跑一次 `npm run themes`（或重启 DSH，Host 启动时会自动重建 `registry.svg`）。
+
+想换回其它主题：把目标主题的 `default` 设为 `true`，其余改成 `false`，再跑 `npm run themes` / 重启。

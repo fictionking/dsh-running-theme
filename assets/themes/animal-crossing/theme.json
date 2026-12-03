@@ -1,0 +1,43 @@
+{
+  "name": {
+    "zh": "动物森友会",
+    "en": "Animal Crossing",
+    "ja": "どうぶつの森"
+  },
+  "description": {
+    "zh": "8 位村民在小镇商店街上班，发呆和干活都在同一条街上。",
+    "en": "Eight villagers work along a cozy shop street.",
+    "ja": "8人の村人が商店街で働いています。"
+  },
+  "default": true,
+  "scene": "scene.png",
+  "aspect": 5.128,
+  "assets": {
+    "idle": "idle/{tone}.webp",
+    "work": "work/{tone}.webp",
+    "head": "heads/{tone}.png",
+    "headWork": "heads-work/{tone}.webp"
+  },
+  "slots": {
+    "idle": {
+      "think": { "left": 7, "bottom": 8, "height": 38 },
+      "shell": { "left": 19, "bottom": 5, "height": 42 },
+      "read": { "left": 31, "bottom": 9, "height": 40 },
+      "write": { "left": 43, "bottom": 5, "height": 41 },
+      "search": { "left": 55, "bottom": 8, "height": 40 },
+      "web": { "left": 67, "bottom": 5, "height": 42 },
+      "agent": { "left": 79, "bottom": 9, "height": 38 },
+      "plan": { "left": 91, "bottom": 6, "height": 40 }
+    },
+    "work": {
+      "think": { "left": 7, "bottom": 9, "height": 38 },
+      "shell": { "left": 19, "bottom": 6, "height": 42 },
+      "read": { "left": 31, "bottom": 10, "height": 40 },
+      "write": { "left": 43, "bottom": 6, "height": 41 },
+      "search": { "left": 55, "bottom": 9, "height": 40 },
+      "web": { "left": 67, "bottom": 6, "height": 42 },
+      "agent": { "left": 79, "bottom": 10, "height": 38 },
+      "plan": { "left": 91, "bottom": 7, "height": 40 }
+    }
+  }
+}

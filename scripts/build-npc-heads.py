@@ -3,7 +3,7 @@
 
 The output is a square, transparent, padded head crop per workstation; the
 plugin renders it inside a CSS circle on the station tone. Tune HEAD_BOXES
-against assets/npc/sheet-source.jpg if the sheet is regenerated.
+against <theme-dir>/source-sheet.jpg if the sheet is regenerated.
 
 Usage: python3 scripts/build-npc-heads.py [out-dir]
 """
@@ -52,8 +52,10 @@ def keyed(cell):
 
 
 def main():
-    sheet_path = os.path.join(ROOT, "assets", "npc", "sheet-source.jpg")
-    out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets", "npc")
+    theme_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets", "themes", "animal-crossing")
+    sheet_path = os.path.join(theme_dir, "source-sheet.jpg")
+    out_dir = os.path.join(theme_dir, "heads")
+    os.makedirs(out_dir, exist_ok=True)
     sheet = Image.open(sheet_path).convert("RGB")
     cell = sheet.width // 3
     for index, name in enumerate(NAMES):
@@ -76,7 +78,7 @@ def main():
         avatar.alpha_composite(tint)
         avatar.alpha_composite(scaled)
         avatar.putalpha(Image.composite(avatar.getchannel("A"), Image.new("L", (SIZE, SIZE), 0), circle))
-        avatar.save(os.path.join(out_dir, f"{name}-head.png"))
+        avatar.save(os.path.join(out_dir, f"{name}.png"))
         print(f"{name}-head.png")
 
 

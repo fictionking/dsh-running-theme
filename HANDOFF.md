@@ -41,11 +41,11 @@
 
 ## NPC 空闲动画（2026-12-03 追加）
 
-- 形象来自一张 3×3 动森风九宫格（`assets/npc/sheet-source.jpg`，含周边道具），第 9 格留空。
+- 形象来自一张 3×3 动森风九宫格（`assets/themes/animal-crossing/source-sheet.jpg`，含周边道具），第 9 格留空。
 - 空闲视频是 720×720 / 24fps / 10s 的整张九宫格动画；脚本 `scripts/build-npc-idle.py` 负责：
   切 9 格 → 每帧四角 flood fill 去米白底（阈值 70，顺带去阴影）→ 取窗口内所有帧的并集 bbox（固定裁切、不抖）→ 预乘 alpha 缩到 64px → 8fps / 2.5s / 质量 80 的透明动画 WebP。
 - 循环：脚本在每个角色里搜索“首尾最接近”的 60 帧窗口（seam diff 1.6–4.1），直接循环没有明显跳帧。
-- 产物：`assets/npc/<tone>-idle.webp`，8 个合计约 440 KB；页面里用 `require.asset('plugins/@local/dsh-inline-studio/assets/npc/<tone>-idle.webp')` 取 URL。
+- 产物：`assets/themes/<id>/idle/<tone>.webp` 等，按主题分目录；页面里用 `require.asset(...assets/themes/<id>/...)` 取 URL。
 - 尺寸：banner 48px 全身；列表 chip 36px 圆形头像（子调用 30px）；详情头 44px；思考行 36px。WebP 源 128px，头像是 128px PNG。
 - 头像：`scripts/build-npc-heads.py` 按 `HEAD_BOXES` 切头、去底、留 7% 透明边，再把「工位色 15% 圆底 + 头像」**烘焙进 128px PNG 的正圆**；CSS 只负责尺寸，避免宿主样式把圆裁成圆角方块。
 - 回退：`require.asset` 不存在（测试/预览）或图片 404 时，`Sprite`/`Avatar` 自动退回原来的 SVG 小精灵。
@@ -56,7 +56,7 @@
 
 ## 街景 banner（2026-12-03 追加）
 
-- 背景图 2048×1152，四周大块黑底。脚本裁掉黑边（内容 bbox 72,378–1976,727 + 14px 留白）、四角 flood fill 去黑、缩到 1600×312（比例 1600/312），存 `assets/npc/scene.png`。
+- 背景图 2048×1152，四周大块黑底。脚本裁掉黑边（内容 bbox 72,378–1976,727 + 14px 留白）、四角 flood fill 去黑、缩到 1600×312（比例 1600/312），存 `assets/themes/<id>/scene.png`。
 - **背景必须用 `<img>` 画，不能用 CSS `background-image`**：同一相对 URL 在 Electron 页面里作为 `background-image` 不渲染，作为 `<img src>` 正常；踩过一次，别再改回 CSS 背景。
 - 8 个 NPC 按 `SCENE_SLOTS` 的百分比 left/bottom 站在街面上，高度 38%–42%（相对场景高），全部不透明；只有“干活”那位换成 work WebP 并上移 2px。
 - 去掉了工位文字、计数和计时；无障碍只保留一个 visually-hidden 的“正在深度求索”。
@@ -67,6 +67,14 @@
 - 列表里的“思考”行不是 tool-call 节点，而是 shipped `assistant-step` 里的 `ReasoningRow`（`data-variant="think"`），没有插槽可替换；直接换会牵动整条 assistant 渲染。
 - 做法：`decorateThinkRows()` 用 MutationObserver 扫 `[data-variant="think"]`，把 leading 里的原生 sparkle SVG 标记隐藏，插入 16×16 的 `think-head.png` 正圆头像，和工具行头像统一；原生 leading 就是 16×16，不再改行高。Observer 会在 React 重渲染后补回。
 - 只影响视觉，点击展开、正文插槽、交互都保持原生。
+
+## 主题化（2026-12-03 追加）
+
+- 目录：`assets/themes/<id>/` 下放 `theme.json`、`scene.png`、`idle/`、`work/`、`heads/`、`heads-work/`。`theme.json` 描述多语言名称/介绍、`default`、背景文件与宽高比、素材路径模板 `{tone}`、以及 `slots.idle` / `slots.work` 里 8 个工位的 `left/bottom/height` 百分比。
+- Host 半边 `index.js` 启动时扫 `assets/themes/*/theme.json`，写 `assets/themes/registry.svg`（内容是 JSON；因为客户端 asset 路由只放行图片扩展名，JSON 会被 404，所以借 `.svg` 后缀传 JSON 文本）；`npm run themes` 可手动重建。
+- Client 半边启动时 `fetch(plugins/@local/dsh-inline-studio/assets/themes/registry.svg, {cache:'no-store'})` 读文本再 `JSON.parse`，取 `active` 主题；拿不到就用内置的 `FALLBACK_MANIFEST`（与 animal-crossing 一致），所以测试/preview 不需要 fetch。
+- 组件全部通过 `useTheme()` 读主题：`themeImage()` 拼素材 URL，`themeScene()` 拼背景，`themeSlot()` 决定 idle/work 位置，`themeLabel()` 用 `navigator.language` 取名称/介绍（挂在场景的 title 上）。
+- 加主题：新建目录 + 写 `theme.json` + 放素材，跑 `npm run themes` 或重启（Host 会重建 registry）。不要手改 `registry.svg`。已用“把 scene 换成 source-sheet.jpg”实测过切换链路（整张九宫格被拉伸显示），随后已还原。
 
 ## 当前实现
 

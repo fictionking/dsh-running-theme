@@ -6,7 +6,8 @@
   "description": "Inline sprite studio for DSH chat tool and reasoning rows",
   "scripts": {
     "test": "node --test --test-force-exit test/*.test.mjs",
-    "preview": "node scripts/preview.mjs"
+    "preview": "node scripts/preview.mjs",
+    "themes": "node scripts/build-theme-registry.mjs"
   },
   "exports": {
     ".": "./index.js",
@@ -22,8 +23,8 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "assets/npc/*.webp",
-    "assets/npc/*.png"
+    "theme-registry.js",
+    "assets/themes"
   ],
   "dsh": {
     "bundle": {

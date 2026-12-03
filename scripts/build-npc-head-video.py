@@ -6,7 +6,7 @@ background, bakes the station-tinted circle into the frame, and writes an
 animated WebP loop. Used for the working state (`<tone>-head-work.webp`);
 the idle heads come from scripts/build-npc-heads.py.
 
-Usage: python3 scripts/build-npc-head-video.py <video.mp4> [suffix]
+Usage: python3 scripts/build-npc-head-video.py <video.mp4> [theme-dir] [suffix]
 """
 import glob
 import os
@@ -82,8 +82,10 @@ def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     source = sys.argv[1]
-    suffix = sys.argv[2] if len(sys.argv) > 2 else "work"
-    out_dir = os.path.join(ROOT, "assets", "npc")
+    theme_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets", "themes", "animal-crossing")
+    suffix = sys.argv[3] if len(sys.argv) > 3 else "work"
+    out_dir = os.path.join(theme_dir, f"heads-{suffix}")
+    os.makedirs(out_dir, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["ffmpeg", "-v", "error", "-i", source, os.path.join(tmp, "%04d.png")], check=True)
@@ -111,13 +113,13 @@ def main():
                 avatar(name, Image.open(files[i]).convert("RGBA").crop(crop), scale)
                 for i in picks
             ]
-            path = os.path.join(out_dir, f"{name}-head-{suffix}.webp")
+            path = os.path.join(out_dir, f"{name}.webp")
             frames[0].save(
                 path, save_all=True, append_images=frames[1:],
                 duration=round(1000 / FPS), loop=0, format="WEBP",
                 quality=QUALITY, method=6,
             )
-            print(f"{name}-head-{suffix}.webp: {len(frames)} frames, seam {best[0]:.2f}, {os.path.getsize(path) // 1024} KB")
+            print(f"{name}.webp: {len(frames)} frames, seam {best[0]:.2f}, {os.path.getsize(path) // 1024} KB")
 
 
 if __name__ == "__main__":
