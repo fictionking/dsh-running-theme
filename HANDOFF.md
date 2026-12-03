@@ -65,7 +65,7 @@
 ## 思考行头像（2026-12-03 追加）
 
 - 列表里的“思考”行不是 tool-call 节点，而是 shipped `assistant-step` 里的 `ReasoningRow`（`data-variant="think"`），没有插槽可替换；直接换会牵动整条 assistant 渲染。
-- 做法：`decorateThinkRows()` 用 MutationObserver 扫 `[data-variant="think"]`，把 leading 里的原生 sparkle SVG 标记隐藏，插入 20px 的 `think-head.png` 正圆头像；Observer 会在 React 重渲染后补回。
+- 做法：`decorateThinkRows()` 用 MutationObserver 扫 `[data-variant="think"]`，把 leading 里的原生 sparkle SVG 标记隐藏，插入 36px 的 `think-head.png` 正圆头像；原生 leading 只有 16×16 且 row 是 `overflow:hidden`，所以同时把 leading 和 row 高度撑到 36px、row 改 `overflow:visible`，否则头像会被左边界裁掉。Observer 会在 React 重渲染后补回。
 - 只影响视觉，点击展开、正文插槽、交互都保持原生。
 
 ## 当前实现
