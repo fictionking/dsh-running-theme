@@ -62,6 +62,12 @@
 - 去掉了工位文字、计数和计时；无障碍只保留一个 visually-hidden 的“正在深度求索”。
 - 场景宽高比固定，banner 高度随聊天宽度自适应；测试覆盖“场景替代胶囊、无标签、背景 img 存在”。
 
+## 思考行头像（2026-12-03 追加）
+
+- 列表里的“思考”行不是 tool-call 节点，而是 shipped `assistant-step` 里的 `ReasoningRow`（`data-variant="think"`），没有插槽可替换；直接换会牵动整条 assistant 渲染。
+- 做法：`decorateThinkRows()` 用 MutationObserver 扫 `[data-variant="think"]`，把 leading 里的原生 sparkle SVG 标记隐藏，插入 20px 的 `think-head.png` 正圆头像；Observer 会在 React 重渲染后补回。
+- 只影响视觉，点击展开、正文插槽、交互都保持原生。
+
 ## 当前实现
 
 | 路径 | 作用 |

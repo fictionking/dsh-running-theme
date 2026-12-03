@@ -116,6 +116,8 @@ window.__ModuleLoader__.load({
 .dsi-scene-npc::after{content:'';position:absolute;left:50%;bottom:1px;width:56%;height:7%;transform:translateX(-50%);border-radius:50%;background:rgba(20,16,24,.16);filter:blur(1px);pointer-events:none}
 .dsi-scene-npc[data-active='true']{transform:translateX(-50%) translateY(-2px)}
 .dsi-scene-img{height:100%;width:auto;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.dsi-think-avatar{width:20px;height:20px;border-radius:50%;display:block;flex:none;margin-right:2px}
+[data-dsi-native-think]{display:none!important}
 .dsi-running-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 0;min-height:58px;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px}
 .dsi-station{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 3px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.28));border-radius:12px;opacity:.55;transition:opacity .18s ease,border-color .18s ease,background .18s ease}
 .dsi-station[data-idle='true']:not([data-active='true']){opacity:.45}
@@ -738,6 +740,47 @@ window.__ModuleLoader__.load({
       return h(SpriteFallback, { tone, size: 44 })
     }
 
+    /** Decorate the shipped reasoning rows (assistant-step) with the think avatar. */
+    function decorateThinkRows() {
+      if (typeof document === 'undefined' || !NPC_HEADS.think) return undefined
+      let frame = 0
+      const paint = () => {
+        frame = 0
+        for (const row of document.querySelectorAll('[data-variant="think"]')) {
+          const leading = row.querySelector('[data-disclosure-row]')
+          const first = leading === null ? null : leading.firstElementChild
+          if (first === null) continue
+          const icon = first.querySelector('svg')
+          if (icon !== null && !icon.hasAttribute('data-dsi-native-think')) {
+            icon.setAttribute('data-dsi-native-think', '')
+          }
+          if (first.querySelector('.dsi-think-avatar') === null) {
+            const avatar = document.createElement('img')
+            avatar.src = NPC_HEADS.think
+            avatar.alt = ''
+            avatar.className = 'dsi-think-avatar'
+            avatar.draggable = false
+            first.insertBefore(avatar, first.firstChild)
+          }
+        }
+      }
+      const schedule = () => {
+        if (frame !== 0) return
+        frame = typeof requestAnimationFrame === 'function'
+          ? requestAnimationFrame(paint)
+          : setTimeout(paint, 16)
+      }
+      paint()
+      const observer = new MutationObserver(schedule)
+      observer.observe(document.body, { childList: true, subtree: true })
+      return () => {
+        observer.disconnect()
+        if (frame === 0) return
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
+        else clearTimeout(frame)
+      }
+    }
+
     function RunningScene({ stations, tr }) {
       return h('div', { className: 'dsi-scene' },
         h(StyleTag, { key: 'style' }),
@@ -822,6 +865,7 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         preloadNpcAssets()
+        ctx.effect(() => decorateThinkRows(), 'dsh-inline-studio: think avatars')
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-inline-studio: dictionaries')
         // Shadow the whole tool-call subtree: ui-tool registers this key at 0 and
         // SlotCore lets the lower priority win.
