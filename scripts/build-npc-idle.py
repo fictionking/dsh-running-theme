@@ -23,6 +23,7 @@ SIZE = int(os.environ.get("NPC_SIZE", "64"))
 FPS = int(os.environ.get("NPC_FPS", "8"))
 SECONDS = float(os.environ.get("NPC_SECONDS", "2.5"))
 QUALITY = int(os.environ.get("NPC_QUALITY", "80"))
+SUFFIX = os.environ.get("NPC_SUFFIX", "idle")
 INSET = 4
 KEY_TOLERANCE = 70
 
@@ -115,7 +116,7 @@ def main():
             crop = (int(cx - side / 2), int(cy - side / 2), int(cx + side / 2), int(cy + side / 2))
 
             frames = [premul_resize(k.crop(crop), SIZE) for k in keyed_frames]
-            path = os.path.join(out_dir, f"{name}-idle.webp")
+            path = os.path.join(out_dir, f"{name}-{SUFFIX}.webp")
             frames[0].save(
                 path, save_all=True, append_images=frames[1:],
                 duration=round(1000 / FPS), loop=0, format="WEBP",

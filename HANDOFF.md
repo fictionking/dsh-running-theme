@@ -50,7 +50,9 @@
 - 头像：`scripts/build-npc-heads.py` 按 `HEAD_BOXES` 切头、去底、留 7% 透明边，再把「工位色 15% 圆底 + 头像」**烘焙进 128px PNG 的正圆**；CSS 只负责尺寸，避免宿主样式把圆裁成圆角方块。
 - 回退：`require.asset` 不存在（测试/预览）或图片 404 时，`Sprite`/`Avatar` 自动退回原来的 SVG 小精灵。
 - 注意：加 `"./assets/*": "./assets/*"` 到 package.json 的 exports 后，**没有重启也能生效**（已在运行中的 App 里验证）；若哪天 404，先看这个导出。
-- 干活帧还没做：拿到工作视频后同理跑 `build-npc-idle.py`（改 SECONDS/FPS），或直接出 `<tone>-work.webp`，再按 `is-running` 切换。
+- 干活帧已做：`NPC_SIZE=128 NPC_SUFFIX=work NPC_SECONDS=2.0 python3 scripts/build-npc-idle.py <干活.mp4>` 出 `<tone>-work.webp`；`python3 scripts/build-npc-head-video.py <干活.mp4> work` 出 `<tone>-head-work.webp`。
+- 切换规则：状态是 running/preparing/thinking 时用 work 套图，done/failed/空闲用 idle；`apply()` 里 `preloadNpcAssets()` 预载 32 个 URL，切图不闪白。
+- 干活视频 10s，取 2s 窗口（16 帧 @8fps），seam diff 1.2–1.9；循环同样无跳帧。
 
 ## 当前实现
 
@@ -62,10 +64,12 @@
 | `client.js` | 全部 UI 与槽位注册逻辑（约 470 行） |
 | `locale/zh.json` / `locale/en.json` | 插件管理页的标题与描述 |
 | `icon.svg` | 原创图标（小精灵 + 加号徽标） |
-| `test/render.test.mjs` | 8 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文、工位 banner 与 portal 清理） |
+| `test/render.test.mjs` | 9 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文、工位 banner 与 portal 清理） |
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/preview.mjs` | 生成 `assets/preview.html`（可再截图） |
-| `scripts/build-npc-idle.py` | 从闲置九宫格 MP4 生成 8 个透明空闲 WebP |
+| `scripts/build-npc-idle.py` | 从九宫格 MP4 生成 8 个透明全身 WebP（idle/work） |
+| `scripts/build-npc-heads.py` | 从九宫格静图切 8 个正圆头像 PNG |
+| `scripts/build-npc-head-video.py` | 从九宫格 MP4 生成 8 个正圆头像 WebP |
 | `assets/preview-*.png` | 组件静态渲染预览 |
 
 ### 槽位

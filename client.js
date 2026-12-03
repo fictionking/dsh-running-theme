@@ -345,11 +345,39 @@ window.__ModuleLoader__.load({
       return map
     })()
 
+    const NPC_WORK = (() => {
+      const map = {}
+      for (const tone of NPC_TONES) map[tone] = assetUrl(tone + '-work.webp')
+      return map
+    })()
+
     const NPC_HEADS = (() => {
       const map = {}
       for (const tone of NPC_TONES) map[tone] = assetUrl(tone + '-head.png')
       return map
     })()
+
+    const NPC_HEAD_WORK = (() => {
+      const map = {}
+      for (const tone of NPC_TONES) map[tone] = assetUrl(tone + '-head-work.webp')
+      return map
+    })()
+
+    function preloadNpcAssets() {
+      if (typeof Image !== 'function') return
+      for (const tone of NPC_TONES) {
+        for (const url of [NPC_IMAGES[tone], NPC_WORK[tone], NPC_HEADS[tone], NPC_HEAD_WORK[tone]]) {
+          if (!url) continue
+          try {
+            const image = new Image()
+            image.decoding = 'async'
+            image.src = url
+          } catch {
+            /* preload is best effort */
+          }
+        }
+      }
+    }
 
     function SpriteFallback({ tone, size }) {
       const color = TONE_COLORS[tone] || TONE_COLORS.other
@@ -380,7 +408,8 @@ window.__ModuleLoader__.load({
     function Sprite({ tone, state, size }) {
       const [failed, setFailed] = useState(false)
       const className = 'dsi-sprite' + (state ? ' is-' + state : '')
-      const url = NPC_IMAGES[tone]
+      const active = state === 'running' || state === 'preparing' || state === 'thinking'
+      const url = active && NPC_WORK[tone] ? NPC_WORK[tone] : NPC_IMAGES[tone]
       if (url && !failed) {
         return h('span', { className, style: { width: size, height: size } },
           h('img', {
@@ -404,7 +433,8 @@ window.__ModuleLoader__.load({
       const [failed, setFailed] = useState(false)
       const className = 'dsi-avatar' + (state ? ' is-' + state : '')
       const style = { width: size, height: size }
-      const url = NPC_HEADS[tone]
+      const active = state === 'running' || state === 'preparing' || state === 'thinking'
+      const url = active ? (NPC_HEAD_WORK[tone] || NPC_HEADS[tone]) : NPC_HEADS[tone]
       if (url && !failed) {
         return h('span', { className, style },
           h('img', {
@@ -715,6 +745,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
+        preloadNpcAssets()
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-inline-studio: dictionaries')
         // Shadow the whole tool-call subtree: ui-tool registers this key at 0 and
         // SlotCore lets the lower priority win.

@@ -22,7 +22,8 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "assets/npc/*.webp"
+    "assets/npc/*.webp",
+    "assets/npc/*.png"
   ],
   "dsh": {
     "bundle": {
