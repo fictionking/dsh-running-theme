@@ -53,6 +53,7 @@
 - 空闲/干活对齐版：`scripts/build-npc-selected-both.py` 同时读 `out/idle` 与 `out/work` 的 `sel`，把**所有人物、两种状态**的选中帧并集出一个**全局共享的方形裁切框**（本次 232×232，等于整个 cell），所以 8 个角色之间的相对大小和站位与原始九宫格一致；idle/work 各生成 10 帧 5fps 的 128px WebP。
 - 场景 `slots` 统一 `bottom: 8, height: 40`，只保留不同 `left`；`slots.work` 与 `slots.idle` 完全相同，切换只换动画不跳位置。客户端 fallback 同步。
 - 头像仍用固定头框，idle/work 天然一致。
+- 干活帧最终版（2026-12-03 再修正）：工作视频里人物略小，按用户要求**只改图片**把 work WebP 整体放大约 10%（以脚底为锚点），`build-npc-selected-both.py` 本身保持通用、不带缩放参数；以后再生成需要手动做同样的图片放大。
 - 干活帧最终版：用户在 `out/work/<tone>.json` 同样选了 10 帧，`build-npc-idle-selected.py <视频> out/work assets/themes/cozy-town work` 与 `build-npc-head-selected.py ... heads-work` 生成 10 帧 5fps 的 work / heads-work；idle 和 work 都是 2 秒循环。
 - 切换规则：状态是 running/preparing/thinking 时用 work 套图，done/failed/空闲用 idle；`apply()` 里 `preloadNpcAssets()` 预载 32 个 URL，切图不闪白。
 - 干活视频 10s，取 2s 窗口（16 帧 @8fps），seam diff 1.2–1.9；循环同样无跳帧。
