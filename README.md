@@ -1,0 +1,34 @@
+# dsh-inline-studio
+
+把 DSH 对话记录里的**过程行**（工具调用 / 思考）就地换成**一排小动画**的纯客户端插件。
+不写宿主持久化快照，不产生 `.dsh-studio/` 目录。
+
+## 目标
+
+- 工具调用行 → 一排小精灵（按岗位着色、带状态点），点开看参数/结果/耗时
+- 思考正文 → 思考中的小人 + 原始思维链
+- 数据全部来自 Chat Node Store（客户端），宿主半侧为空
+
+## 落点（DSH 0.2.2-rc.5）
+
+| 插槽 | 用途 |
+|---|---|
+| `conversation.chat.node` key `tool-call`（priority -10） | 影子替换整个工具调用树渲染器 |
+| `conversation.chat.reasoning.body`（priority 50） | 替换思考正文（官方 100，CoT 翻译 0） |
+
+## 状态（2026-12-03）
+
+- 已安装为 `@local/dsh-inline-studio@0.1.0`，Host 侧 `application: applied`
+- 运行中的 GUI **已确认**加载本模块：线上 `tool-call` 占用为 -10，且改源码后 HMR 热替换生效
+- `tool.call.toolview` **不能**再由影子条目声明（ui-tool 已声明，重复声明会激活失败），所以展开卡是插件自绘，不是原生工具卡
+- 折叠的过程组只显示 Chat 原生摘要；展开后才看到 chip（`standard` 转录视图的预期行为）
+- 思考正文被 `dsh-experimental-cot-translation-bundle` 的 0 号占位遮住，属有意让位；停用该 bundle 后本插件正文生效
+
+## 开发
+
+```bash
+npm test        # 6 个 DOM/SSR 断言
+npm run preview # 生成 assets/preview.html（可再用 headless Chrome 截图）
+```
+
+完整交接、验证步骤、限制与回滚见 [HANDOFF.md](HANDOFF.md)。

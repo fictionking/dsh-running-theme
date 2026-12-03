@@ -1,0 +1,42 @@
+{
+  "bash": {
+    "kind": "tool-result",
+    "seq": 562,
+    "time": 1796278929440,
+    "callId": "call_00_qcb50wl29jau1ee7fny9aisz",
+    "name": "bash",
+    "call": {
+      "name": "bash",
+      "argsRaw": "{\"command\": \"pwd && ls -la\", \"description\": \"List workspace contents\"}"
+    },
+    "callTime": 1796278929415,
+    "content": [
+      {
+        "type": "text",
+        "text": "total 104\ndrwxr-xr-x@ 15 wjn  staff   480 Dec  3 14:13 .\n-rw-r--r--@ 1 wjn  staff  7428 Dec  3 14:13 HANDOFF.md\n"
+      }
+    ],
+    "isError": false,
+    "subCalls": []
+  },
+  "read": {
+    "kind": "tool-result",
+    "seq": 51,
+    "time": 1796278572798,
+    "callId": "call_00_7xbdgh2dmpmygal8n28gwsao",
+    "name": "read",
+    "call": {
+      "name": "read",
+      "argsRaw": "{\"file_path\":\"/Users/wjn/code/dsh-inline-studio/client.js\"}"
+    },
+    "callTime": 1796278572789,
+    "content": [
+      {
+        "type": "text",
+        "text": "<path>/Users/wjn/code/dsh-inline-studio/client.js</path>\n<type>file</type>\n<content>\n1: window.__ModuleLoader__.load({\n2:   id: '@local/dsh-inline-studio',\n3:   factory(require) {\n4:     const React = require('react')\n5:     const h = React.createElement\n6:     const useState = React.useState\n7: \n8:     const NS = 'dshInlineStudio'\n9: \n10:     const zh = {\n11:       tool: '工具调用',\n12:       preparing: '准备中',\n13:       running: '执行中',\n14:       done: '已完成',\n15:       failed: '失败',\n16:       params: '参数',\n17:       result: '结果',\n18:       inspect: '查看调用详情',\n19:       openFile: '打开文件',\n20:       n"
+      }
+    ],
+    "isError": false,
+    "subCalls": []
+  }
+}

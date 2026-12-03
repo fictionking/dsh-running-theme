@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Inline studio",
+    "description": "Replaces chat tool rows with a row of clickable sprite animations. Each sprite opens the call's arguments, output, duration, inspect action, and file target; expanded reasoning shows the original thought chain. All data is read from the client chat node store; the Host stores nothing."
+  }
+}

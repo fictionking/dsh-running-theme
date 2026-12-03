@@ -1,0 +1,159 @@
+/**
+ * Build static, self-contained previews of the two chat surfaces.
+ *
+ * The markup comes from the real component code (client.js) rendered through
+ * react-dom, using blocks captured from a real session, so a preview
+ * screenshot can be compared against what the plugin paints in the GUI
+ * without booting the app.
+ *
+ * Usage: npm run preview
+ *        writes assets/preview.html and assets/preview-expanded.html
+ */
+import { createRequire } from 'node:module'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { dirname, join } from 'node:path'
+import { JSDOM } from 'jsdom'
+
+const require = createRequire(import.meta.url)
+const React = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
+
+const here = dirname(fileURLToPath(import.meta.url))
+const root = join(here, '..')
+const fixture = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'tool-blocks.json'), 'utf8'))
+
+let definition
+globalThis.window = { __ModuleLoader__: { load(value) { definition = value } } }
+await import(pathToFileURL(join(root, 'client.js')).href + `?preview=${Date.now()}`)
+const mod = definition.factory(require)
+const registrations = []
+mod.apply({
+  effect(fn) { fn() },
+  locale: { register() { return () => {} } },
+  slots: {
+    inject(_key, callback) { callback() },
+    register(options, component) { registrations.push({ options, component }) },
+  },
+})
+
+const Tool = registrations.find((row) => row.options.key === 'tool-call').component
+const Reason = registrations.find((row) => row.options.name === 'conversation.chat.reasoning.body').component
+
+const t = (key) => ({
+  tool: '工具调用',
+  preparing: '准备中',
+  running: '执行中',
+  done: '已完成',
+  failed: '失败',
+  params: '参数',
+  result: '结果',
+  inspect: '查看调用详情',
+  openFile: '打开文件',
+  noOutput: '暂无输出',
+  thinking: '思考过程',
+  chars: '字',
+}[key] || key)
+
+const prepared = {
+  phase: 'preparing',
+  callId: 'call_preparing',
+  name: 'web_search',
+  args: null,
+  turn: 1,
+  step: 1,
+  time: 100,
+  subCalls: [],
+}
+const failed = {
+  ...fixture.read,
+  callId: 'call_failed',
+  isError: true,
+  error: { name: 'SearchError', code: 'SEARCH_FAILED' },
+  content: [{ type: 'text', text: 'Error: grep search failed (exit 2)' }],
+}
+const nested = {
+  ...fixture.bash,
+  callId: 'call_root',
+  subCalls: [{ ...fixture.read, callId: 'call_child' }],
+}
+
+const props = (block) => ({
+  node: { data: { root: block } },
+  t,
+  openFile() {},
+  inspectCall() {},
+})
+
+const render = (block) => renderToStaticMarkup(React.createElement(Tool, props(block)))
+
+/** Render the same component in jsdom, click the first chip, and return live markup. */
+async function renderExpanded(block) {
+  const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  try {
+    const { createRoot } = require('react-dom/client')
+    const { act } = React
+    const container = dom.window.document.getElementById('app')
+    const reactRoot = createRoot(container)
+    await act(async () => { reactRoot.render(React.createElement(Tool, props(block))) })
+    const chip = container.querySelector('.dsi-chip')
+    await act(async () => { chip.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
+    const html = container.innerHTML
+    await act(async () => { reactRoot.unmount() })
+    return html
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
+}
+
+const reasoning = renderToStaticMarkup(React.createElement(Reason, {
+  rawText: '先确认宿主槽位：工具行是 keyed 影子，思考正文是 single 影子。\n然后把锚点、参数与结果一并保留。',
+  text: 'ignored',
+  running: true,
+  t,
+}))
+
+const expanded = await renderExpanded(nested)
+
+const panel = (title, inner, dark) => `
+<section class="panel ${dark ? 'dark' : 'light'}">
+  <div class="panel-title">${title}</div>
+  <div class="row">${inner}</div>
+</section>`
+
+const page = (title, sections) => `<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><style>
+  body{margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#f6f7f9;color:#1d2230}
+  h1{font-size:15px;margin:0 0 14px;font-weight:600;opacity:.7}
+  .panel{border-radius:14px;padding:14px 18px;margin-bottom:14px;max-width:860px}
+  .panel.light{background:#fff;color:#1d2230}
+  .panel.dark{background:#161a22;color:#e7eaf0}
+  .panel-title{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.45;margin-bottom:8px}
+  .row{padding:2px 0;min-height:34px}
+  .gap{height:10px}
+</style></head><body>
+<h1>dsh-inline-studio · ${title}</h1>
+${sections.join('\n')}
+</body></html>`
+
+writeFileSync(join(root, 'assets', 'preview.html'), page('静态渲染预览', [
+  panel('工具调用：一排小精灵 · 亮色', render(fixture.bash) + '<div class="gap"></div>' + render(prepared) + '<div class="gap"></div>' + render(failed), false),
+  panel('工具调用：一排小精灵 · 暗色', render(nested), true),
+  panel('思考正文（展开后）· 暗色', reasoning, true),
+]))
+writeFileSync(join(root, 'assets', 'preview-expanded.html'), page('展开态预览', [
+  panel('点开 chip：参数 / 结果 / 动作 · 亮色', expanded, false),
+]))
+console.log('wrote assets/preview.html and assets/preview-expanded.html')

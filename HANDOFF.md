@@ -1,0 +1,139 @@
+# 交接说明 · dsh-inline-studio
+
+> 写给下一个会话（尤其是创造模式）接手用。当前会话没有失败，只是把“已验证 / 未验证 / 为什么这样实现”固定下来，避免从头摸索。
+
+- 仓库：`/Users/wjn/code/dsh-inline-studio`
+- 运行环境：DSH Desktop `0.2.2-rc.5`，profile `desktop`
+- 插件包：`@local/dsh-inline-studio@0.1.0`
+- 插件状态：已安装，`plugin_manager` 返回 `application: applied`，`warnings: []`
+
+## 一句话
+
+把对话里的工具调用节点换成“一排小精灵”，点开看参数/结果/耗时；思考正文换成小精灵 + 原始思维链。全部在 Client 侧从 Chat Node Store 读取，宿主不落盘。
+
+![折叠态：一排小精灵](assets/preview-collapsed.png)
+
+![展开态：参数与结果](assets/preview-expanded.png)
+
+> 两张图由 `npm run preview` + headless Chrome 用**真实组件代码**和**真实会话数据**渲染，不是 GUI 实拍；GUI 内的最终排版仍需展开过程组后确认。
+
+## 已验证（2026-12-03 14:26）
+
+1. **运行中的 GUI 确实加载了新的 Client 模块。** 不是靠猜：
+   - 用 `cordis_inspect_query`（client / Slots）看 `conversation.chat.node`，`key=tool-call` 有一条 `priority: -10, active: true` 的占用——全仓库只有本插件注册 -10；
+   - 把源码里的 `-10` 临时改成 `-11`，不改页面、不重启，几秒后再查，线上占用变成 `-11`——证明 dsh-client-hmr 会热替换本 bundle；
+   - 已改回 `-10`。
+2. **之前“看起来还是原生行”的原因不是加载失败。** 当前 profile 的 `ui-chat.transcriptView` 是 `standard`，`stepGrouping: collapsed`：一个 Turn 的过程被折叠成一条摘要（截图里的“准备运行命令 · …”“深度求索中，用时 …”就是组摘要），单个 tool-call 节点只有在**展开过程组后**才会经过 `conversation.chat.node`。所以折叠态看到原生摘要行是预期行为。
+3. **思考正文的优先级冲突已定位。** `conversation.chat.reasoning.body` 线上占位：
+   - `priority 0`（active）= `@deepseek-ai/dsh-experimental-cot-translation-bundle` 的翻译正文（源码里 `register({name, locale, inject})`，未写 priority，默认 0）；
+   - `priority 50`（inactive）= 本插件；
+   - `priority 100`（inactive）= 官方正文。
+   结论：本插件的思考正文在当前 profile 下**不会渲染**（被翻译正文遮住）。这是有意保留的取舍，见下。
+4. **顺手修掉一个会让详情卡变丑的真 bug。** tool-result 的 `content` 块用的是 `type: 'text' | 'image'`，不是 `kind`；旧代码按 `kind` 判断，结果把整个块 `JSON.stringify` 成转义字符串显示。现在按 `type` 取文本，图片显示 `[image]`。
+
+## 当前实现
+
+| 路径 | 作用 |
+|---|---|
+| `package.json` | bundle manifest：`dsh.bundle.patch`、`dsh.client`、`exports`、`files`、`scripts` |
+| `cordis.patch.yml` | 插入 `dsh-inline-studio` 这一行 |
+| `index.js` | Host 半边，空 `apply()`，不写任何持久化 |
+| `client.js` | 全部 UI 与槽位注册逻辑（约 470 行） |
+| `locale/zh.json` / `locale/en.json` | 插件管理页的标题与描述 |
+| `icon.svg` | 原创图标（小精灵 + 加号徽标） |
+| `test/render.test.mjs` | 6 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文） |
+| `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
+| `scripts/preview.mjs` | 生成 `assets/preview.html`（可再截图） |
+| `assets/preview-*.png` | 组件静态渲染预览 |
+
+### 槽位
+
+```js
+// 影子替换工具调用树：同 key、更低 priority，数字小的赢
+ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({
+  name: 'conversation.chat.node',
+  key: 'tool-call',
+  priority: -10,
+  locale: NS,
+}, ToolStudio))
+
+// 思考正文：官方 100、翻译插件 0，这里 50 只压官方，不压翻译
+ctx.slots.inject('conversation.chat.reasoning.body', () => ctx.slots.register({
+  name: 'conversation.chat.reasoning.body',
+  priority: 50,
+  locale: NS,
+}, ReasoningStudio))
+```
+
+依据：`docs/subsystems/slots.md` 明确 `priority` 是 single/list/keyed/hoc 的 shadowing rank，“lower values run or render first”；ui-tool 的 `tool-call` 使用默认 0。
+
+### 为什么展开卡是自绘，而不是原生工具卡
+
+原计划是“影子替换树 + 展开时通过 `tool.call.toolview` 渲染原生原子卡”。**这条路在当前版本走不通**：
+
+- `tool.call.toolview` 已由 ui-tool 的 `tool-call` 条目通过 `children` 声明；
+- SlotCore 的 `register()` 在声明子槽时，若该槽已有 live declaration 会直接抛：
+  `slot "..." is already declared (by an entry in "conversation.chat.node" ...)`
+- 影子条目本身不被释放，所以我们的条目无法再声明同一个 child slot。
+
+因此当前 `CallDetail` 自行渲染：工具名、状态、参数 JSON、结果文本、耗时、Inspect、打开文件。功能可用，但**不是** ui-tool 的原生卡片。若必须还原原生卡，只有两条路：
+
+1. 不替换树，改为给每个 wire tool name 注册 `tool.call.toolview`（工作量大、且未注册的工具仍是原生卡，风格不统一）；
+2. 等 ui-tool 提供可复用导出或把声明所有权让出来。
+
+这一点建议写进后续 issue，不要重复踩。
+
+### 其他
+
+- 工具数据只读 `node.data.root`；参数用 `argsRaw`，不去碰 `args` 的 lazy reader。
+- tool-result 的 `call` 可能是 `null`（找不到 start 事件时），`name`/`argsRaw` 都做了空值兜底。
+- 每个调用保留 `data-chat-anchor-key="call:<id>"` / `data-chat-call-id`；**详情卡不再重复** `data-chat-anchor-key`，避免同一锚点出现两次。
+- 行内最多渲染 40 个调用，防止超大 PTC 树撑爆。
+- 小精灵按工具岗位着色（shell 橙、read 蓝、write 紫、search 青、web 紫、agent 粉、plan 绿），chip 末尾有 5px 状态点：完成绿、失败红、进行中品牌色闪烁。
+- chip 文案为 `工具名 · 摘要`（命令 / 文件名 / pattern / query / url / description），超长省略。
+- 文本颜色全部继承或使用 `--dsw-alias-*` / `--dsh-content-font-size-*`；只有小精灵本体用固定颜色（属于 artwork）。`--ds-font-family-code` 不存在，已换成系统等宽栈。
+- 动画使用行内 `<style>` + class，`prefers-reduced-motion` 下连同状态点一起关闭。
+
+## 怎么继续验证
+
+1. GUI 里把本轮“深度求索中 / 已完成 · N 步”的过程组**展开**，应看到一排 chip（而非原生 `>` 行）；点 chip 展开参数/结果。
+2. 点“查看调用详情”应打开轨迹；文件类调用的“打开文件”应打开右侧面板。
+3. 思考正文：当前 profile 里被 CoT 翻译插件遮住，属于预期。要看小精灵正文，先在插件里停用 `@deepseek-ai/dsh-experimental-cot-translation-bundle`。
+4. 若仍是原生行：
+   - 看浏览器控制台是否有 `slot entry crashed`；
+   - `cordis_inspect_query` 查 `conversation.chat.node` 是否还有 `priority < 0` 的 `tool-call`；
+   - 确认 profile 的 `cordis.patch.yml` 与 bundle 列表仍包含它。
+
+## 已知限制 / 风险
+
+- 折叠的过程组里看不到 chip（Chat 原生摘要行为，不是插件问题）；要“折叠态也显示小精灵”必须替换 `turn-process` 或 `assistant-step`，代价很大。
+- 思考行只有“正文”被替换，折叠时的预览行仍是 Chat 原生文本。
+- 展开详情高度上限 200/340px，超长输出会滚动；参数与结果各截断 4000/6000 字符。
+- 失败时显示 `error.name · error.code` 徽标，正文仍是 content 里的 `Error: …` 文本。
+- Slots inspector 里所有 `dsh.client` 包的 registrant 都显示为 `WC`（Client 模块运行时的共享 fiber 名），**不能**靠 registrant 区分插件；要看优先级/组件行为。
+- 文件权限当前是 `600`（write 工具创建），如需分享可 `chmod 644`。
+
+## 回滚
+
+```bash
+# 通过 plugin_manager
+plugin_manager remove_bundle target=@local/dsh-inline-studio
+# 或界面：插件 → 已安装 → 卸载
+```
+
+卸载后 profile 的 bundle 列表与软链会一并清理；仓库文件不受影响。
+
+## 关键位置
+
+- 安装日志：`~/.dsh/profiles/desktop/.plugin-manager/logs/operation-CC1P2E/pnpm.log`
+- profile 软链：`~/.dsh/profiles/desktop/node_modules/@local/dsh-inline-studio`
+- 会话转写：`~/.dsh/sessions/--Users-wjn-code-dsh-inline-studio--/<session>/session.v4.jsonl.zstd`（`zstd -dc` 解压）
+- 测试：`npm test`；预览：`npm run preview` → `assets/preview.html`
+
+## 下一步建议（按优先级）
+
+1. 由用户实拍确认展开组后的 chip 尺寸/间距，再微调 `CSS` 里的 `padding`、`max-width`、字号。
+2. 决定思考正文的归属：保持“让位 CoT 翻译”，还是用插件 Config 暴露开关（`priority` 二选一），或改成和翻译插件协作。
+3. 若要在折叠态也看到小精灵：研究替换 `turn-process` 组头（有 `useChatGroup` 钩子），但要复刻展开/收起、动效与 `data-chat-*` 契约，风险高。
+4. 插件 Config：动画开关、chip 密度、是否投射 sub-call；先用 `Config` + `configForms` 做，再考虑 settings 行。
+5. 把 `test/render.test.mjs` 扩到 `openFile`/`inspectCall` 回调与长输出滚动；补一条“锚点唯一”的断言（已有 `detail 不重复 anchor` 的反向断言）。
