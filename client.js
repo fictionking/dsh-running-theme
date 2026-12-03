@@ -477,24 +477,24 @@ window.__ModuleLoader__.load({
       },
       slots: {
         idle: {
-          think: { left: 7, bottom: 8, height: 38 },
-          shell: { left: 19, bottom: 7, height: 42 },
-          read: { left: 31, bottom: 9, height: 40 },
-          write: { left: 43, bottom: 5, height: 41 },
+          think: { left: 7, bottom: 8, height: 40 },
+          shell: { left: 19, bottom: 8, height: 40 },
+          read: { left: 31, bottom: 8, height: 40 },
+          write: { left: 43, bottom: 8, height: 40 },
           search: { left: 55, bottom: 8, height: 40 },
-          web: { left: 67, bottom: 5, height: 42 },
-          agent: { left: 79, bottom: 9, height: 38 },
-          plan: { left: 91, bottom: 6, height: 40 },
+          web: { left: 67, bottom: 8, height: 40 },
+          agent: { left: 79, bottom: 8, height: 40 },
+          plan: { left: 91, bottom: 8, height: 40 },
         },
         work: {
-          think: { left: 7, bottom: 8, height: 38 },
-          shell: { left: 19, bottom: 7, height: 42 },
-          read: { left: 31, bottom: 9, height: 40 },
-          write: { left: 43, bottom: 5, height: 41 },
+          think: { left: 7, bottom: 8, height: 40 },
+          shell: { left: 19, bottom: 8, height: 40 },
+          read: { left: 31, bottom: 8, height: 40 },
+          write: { left: 43, bottom: 8, height: 40 },
           search: { left: 55, bottom: 8, height: 40 },
-          web: { left: 67, bottom: 5, height: 42 },
-          agent: { left: 79, bottom: 9, height: 38 },
-          plan: { left: 91, bottom: 6, height: 40 },
+          web: { left: 67, bottom: 8, height: 40 },
+          agent: { left: 79, bottom: 8, height: 40 },
+          plan: { left: 91, bottom: 8, height: 40 },
         },
       },
     }
@@ -1846,6 +1846,7 @@ window.__ModuleLoader__.load({
     }
   },
 })
+
 
 
 

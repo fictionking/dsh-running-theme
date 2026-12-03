@@ -75,6 +75,8 @@ def main():
         out_root = theme_dir
         os.makedirs(os.path.join(out_root, "idle"), exist_ok=True)
         os.makedirs(os.path.join(out_root, "work"), exist_ok=True)
+        state_frames = {}
+        all_bounds = []
         for index, tone in enumerate(NAMES):
             selection_idle = load_selection(idle_sel, tone)
             selection_work = load_selection(work_sel, tone)
@@ -94,15 +96,26 @@ def main():
 
             idle_frames = frames_of(idle_files, selection_idle)
             work_frames = frames_of(work_files, selection_work)
+            state_frames[tone] = (idle_frames, work_frames)
             bounds = union(idle_frames + work_frames)
-            if bounds is None:
-                print(f"{tone}: empty selection")
-                continue
-            pad = 3
-            side = max(bounds[2] - bounds[0], bounds[3] - bounds[1]) + pad * 2
-            cx, cy = (bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2
-            crop = (int(round(cx - side / 2)), int(round(cy - side / 2)),
-                    int(round(cx + side / 2)), int(round(cy + side / 2)))
+            if bounds is not None:
+                all_bounds.append(bounds)
+        if not all_bounds:
+            raise SystemExit("no selected frames")
+        global_bounds = (
+            min(b[0] for b in all_bounds), min(b[1] for b in all_bounds),
+            max(b[2] for b in all_bounds), max(b[3] for b in all_bounds),
+        )
+        pad = 3
+        side = max(global_bounds[2] - global_bounds[0], global_bounds[3] - global_bounds[1]) + pad * 2
+        cell_side = min(cell_w - INSET * 2, cell_h - INSET * 2)
+        side = min(side, cell_side)
+        cx, cy = (global_bounds[0] + global_bounds[2]) / 2, (global_bounds[1] + global_bounds[3]) / 2
+        left = int(round(min(max(cx - side / 2, 0), cell_side - side)))
+        top = int(round(min(max(cy - side / 2, 0), cell_side - side)))
+        crop = (left, top, left + side, top + side)
+        print(f"shared crop for every character: {side}x{side} at ({left},{top})")
+        for tone, (idle_frames, work_frames) in state_frames.items():
             for state, frames in (("idle", idle_frames), ("work", work_frames)):
                 small = [frame.crop(crop).resize((SIZE, SIZE), Image.LANCZOS) for frame in frames]
                 target = os.path.join(out_root, state, tone + ".webp")
@@ -111,7 +124,7 @@ def main():
                     duration=round(1000 / FPS), loop=0, format="WEBP",
                     quality=QUALITY, method=6,
                 )
-            print(f"{tone}: shared crop {side}x{side}, idle/work 10 frames @ {FPS}fps")
+            print(f"{tone}: idle/work 10 frames @ {FPS}fps")
 
 
 if __name__ == "__main__":
