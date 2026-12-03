@@ -179,7 +179,6 @@ window.__ModuleLoader__.load({
 .dsi-theme-row-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .dsi-theme-row-title{display:flex;flex-direction:column;gap:2px}
 .dsi-theme-row-desc{margin:0;font-size:12px;opacity:.65;line-height:1.5}
-.dsi-theme-preview-npc.is-demo{filter:drop-shadow(0 0 6px var(--dsw-alias-brand-primary, #4f7cff));transform:translateX(-50%)}
 .dsi-theme-demo-label{position:absolute;top:6px;left:8px;font-size:11px;line-height:16px;padding:0 8px;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .dsi-theme-page{display:flex;flex-direction:column;gap:12px;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:1.5}
 .dsi-theme-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1339,7 +1338,7 @@ window.__ModuleLoader__.load({
           const slot = themeSlot(theme, tone, active)
           return h('img', {
             key: tone,
-            className: 'dsi-theme-preview-npc' + (active ? ' is-demo' : ''),
+            className: 'dsi-theme-preview-npc',
             src: url,
             alt: '',
             draggable: false,
@@ -1367,7 +1366,7 @@ window.__ModuleLoader__.load({
           const slot = (slots[phase] && slots[phase][tone]) || slots.idle[tone]
           return h('img', {
             key: tone,
-            className: 'dsi-theme-preview-npc' + (active ? ' is-demo' : ''),
+            className: 'dsi-theme-preview-npc',
             src: url,
             alt: '',
             draggable: false,
