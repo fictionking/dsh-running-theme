@@ -1,17 +1,17 @@
 {
-  "rev": 1796286132988,
-  "active": "animal-crossing",
+  "rev": 1796288387149,
+  "active": "cozy-town",
   "themes": {
-    "animal-crossing": {
+    "cozy-town": {
       "name": {
-        "zh": "动物森友会",
-        "en": "Animal Crossing",
-        "ja": "どうぶつの森"
+        "zh": "小镇工坊",
+        "en": "Cozy Town",
+        "ja": "コージータウン"
       },
       "description": {
-        "zh": "8 位村民在小镇商店街上班，发呆和干活都在同一条街上。",
-        "en": "Eight villagers work along a cozy shop street.",
-        "ja": "8人の村人が商店街で働いています。"
+        "zh": "8 位小镇居民在商店街上班，发呆和干活都在同一条街上。",
+        "en": "Eight townsfolk work along a cozy shop street.",
+        "ja": "8人の町の住人が商店街で働いています。"
       },
       "default": true,
       "scene": "scene.webp",

@@ -52,7 +52,7 @@ def keyed(cell):
 
 
 def main():
-    theme_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets", "themes", "animal-crossing")
+    theme_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "assets", "themes", "cozy-town")
     sheet_path = os.path.join(theme_dir, "source-sheet.jpg")
     out_dir = os.path.join(theme_dir, "heads")
     os.makedirs(out_dir, exist_ok=True)

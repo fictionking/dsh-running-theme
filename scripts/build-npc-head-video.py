@@ -82,7 +82,7 @@ def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     source = sys.argv[1]
-    theme_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets", "themes", "animal-crossing")
+    theme_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets", "themes", "cozy-town")
     suffix = sys.argv[3] if len(sys.argv) > 3 else "work"
     out_dir = os.path.join(theme_dir, "heads" if suffix == "idle" else f"heads-{suffix}")
     os.makedirs(out_dir, exist_ok=True)

@@ -68,7 +68,7 @@ def main():
         raise SystemExit(__doc__)
     source = sys.argv[1]
     theme_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
-        os.path.dirname(__file__), "..", "assets", "themes", "animal-crossing"
+        os.path.dirname(__file__), "..", "assets", "themes", "cozy-town"
     )
     out_dir = os.path.join(theme_dir, SUFFIX)
     os.makedirs(out_dir, exist_ok=True)

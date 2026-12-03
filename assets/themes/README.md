@@ -21,7 +21,7 @@ assets/themes/
 
 ```json
 {
-  "name": { "zh": "动物森友会", "en": "Animal Crossing", "ja": "どうぶつの森" },
+  "name": { "zh": "温馨小镇", "en": "Cozy Town", "ja": "どうぶつの森" },
   "description": {
     "zh": "8 位村民在小镇商店街上班，发呆和干活都在同一条街上。",
     "en": "Eight villagers work along a cozy shop street."
@@ -54,7 +54,7 @@ assets/themes/
 
 ## 加一个主题
 
-1. 复制 `assets/themes/animal-crossing` 成 `assets/themes/<新id>`。
+1. 复制 `assets/themes/cozy-town` 成 `assets/themes/<新id>`。
 2. 改 `theme.json` 的 `name`、`description`、`slots`（以及 `default: true`）。
 3. 替换 `scene.webp`、`idle/`、`work/`、`heads/`、`heads-work/` 里的文件，文件名保持 `<tone>`；**PNG / WebP 都支持，动画不是必须的**（静态 PNG 也能用；路径写 `.webp` 但只放了 `.png` 时客户端会自动回退到 `.png`，反之亦然）。
 4. 跑一次 `npm run themes`（或重启 DSH，Host 启动时会自动重建 `registry.svg`）。

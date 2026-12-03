@@ -41,7 +41,7 @@
 
 ## NPC 空闲动画（2026-12-03 追加）
 
-- 形象来自一张 3×3 动森风九宫格（`assets/themes/animal-crossing/source-sheet.jpg`，含周边道具），第 9 格留空。
+- 形象来自一张 3×3 小镇卡通风九宫格（`assets/themes/cozy-town/source-sheet.jpg`，含周边道具），第 9 格留空。
 - 空闲视频是 720×720 / 24fps / 10s 的整张九宫格动画；脚本 `scripts/build-npc-idle.py` 负责：
   切 9 格 → 每帧四角 flood fill 去米白底（阈值 70，顺带去阴影）→ 取窗口内所有帧的并集 bbox（固定裁切、不抖）→ 预乘 alpha 缩到 64px → 8fps / 2.5s / 质量 80 的透明动画 WebP。
 - 循环：脚本在每个角色里搜索“首尾最接近”的 60 帧窗口（seam diff 1.6–4.1），直接循环没有明显跳帧。
@@ -71,8 +71,8 @@
 ## 主题化（2026-12-03 追加）
 
 - 目录：`assets/themes/<id>/` 下放 `theme.json`、`scene.webp`、`idle/`、`work/`、`heads/`、`heads-work/`（PNG / WebP 均可，动画可选；`.webp` 缺失会在 `<img>` onError 时自动试 `.png`，反之亦然）。`theme.json` 描述多语言名称/介绍、`default`、背景文件与宽高比、素材路径模板 `{tone}`、以及 `slots.idle` / `slots.work` 里 8 个工位的 `left/bottom/height` 百分比。
-- Host 半边 `index.js` 启动时扫 `assets/themes/*/theme.json`，写 `assets/themes/registry.svg`（内容是 JSON；因为客户端 asset 路由只放行图片扩展名，JSON 会被 404，所以借 `.svg` 后缀传 JSON 文本）；`npm run themes` 可手动重建。
-- Client 半边启动时 `fetch(plugins/@local/dsh-inline-studio/assets/themes/registry.svg, {cache:'no-store'})` 读文本再 `JSON.parse`，取 `active` 主题；拿不到就用内置的 `FALLBACK_MANIFEST`（与 animal-crossing 一致），所以测试/preview 不需要 fetch。
+- Host 半边现在注册 `/inline-studio` 前缀路由：`GET /inline-studio/registry` 合并「包内 `assets/themes/*`」和「`~/.dsh/inline-studio/themes/*`」返回主题目录；`POST /inline-studio/themes` 保存 UI 创建/编辑的主题（Origin 校验 + 64MB 限制 + 临时目录原子替换）；`GET /inline-studio/themes/<id>/<path>` 提供用户主题素材。
+- 旧的 `assets/themes/registry.svg` 仍由 `npm run themes` / Host 启动时生成，仅作离线/调试兜底；运行时客户端读 Host 路由。
 - 组件全部通过 `useTheme()` 读主题：`themeImage()` 拼素材 URL，`themeScene()` 拼背景，`themeSlot()` 决定 idle/work 位置，`themeLabel()` 用 `navigator.language` 取名称/介绍（挂在场景的 title 上）。
 - 加主题：新建目录 + 写 `theme.json` + 放素材，跑 `npm run themes` 或重启（Host 会重建 registry）。不要手改 `registry.svg`。已用“把 scene 换成 source-sheet.jpg”实测过切换链路（整张九宫格被拉伸显示），随后已还原。
 
@@ -81,9 +81,9 @@
 - 注册在 `plugins.bundle.config`（key `@local/dsh-inline-studio`，即 bundle 包名），`view:'page'` 渲染完整界面，`view:'summary'` 只显示当前主题名。
 - 首页：当前主题预览（背景 + 8 个 idle 图）、更换主题 / 新建主题。
 - 更换：列出 `themeState.themes`（内置 registry + 本地），点卡片即 `setActiveTheme`，写 `localStorage['dsh-inline-studio:theme']`，聊天区通过 `useTheme()` 立即重绘。
-- 新建：填名称/介绍、传背景图、按 8 个工位传 空闲/干活/头像（PNG/WebP，动图可选），在预览里直接拖动人物设置 `slots.idle` / `slots.work` 的 left/bottom；保存写入 IndexedDB（库 `dsh-inline-studio`，表 `themes`，值含 manifest + Blob），并立即启用。
-- 编辑：本地主题直接回填（名称/介绍/位置/现有图片），保存用同一个 id 覆盖，并替换 object URL；内置主题只读，按钮是“复制并编辑”——先 `fetch` 全部素材成 Blob 再进编辑器，保存为新的本地主题。
-- 本地主题用 `URL.createObjectURL` 提供资源，刷新后重新从 IndexedDB 建 URL；不会写磁盘，所以换机器/共享仍需落到 `assets/themes/`。
+- 新建/编辑都在独立浮层窗口里：选择主题是单列大预览、自动轮播演示（`useThemeDemo` 每 900ms 切换一个工位：idle → work）；编辑器里点「演示」才播放草稿效果。
+- 保存走 `POST /inline-studio/themes`：客户端把 PNG/JPEG 等统一转成 WebP（动图 WebP 原样保留），base64 上传；Host 写到 `~/.dsh/inline-studio/themes/<id>/` 并原子替换，返回新 registry；主题 id 形如 `user-<timestamp>`。
+- 打开插件页时 `refreshThemes()` 重新拉一次 registry，外部新增目录不用重启页面；聊天区通过 `setThemeState` 立即重绘。
 - 主题切换后 `thinkPainter()` 会同步更新“思考”行头像；`preloadTheme` 对本地主题跳过（object URL 已在内存）。
 - 界面预览截图：`assets/preview-theme.png`（`npm run preview` 生成，含首页/选择/新建三段）。
 

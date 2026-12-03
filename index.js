@@ -1,10 +1,214 @@
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, extname, join, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { buildThemeRegistry } from './theme-registry.js'
 
-/** Host half: keep the theme registry in sync with assets/themes; the UI lives in client.js. */
-export function apply() {
+const ROOT = dirname(fileURLToPath(import.meta.url))
+const USER_ROOT = join(homedir(), '.dsh', 'inline-studio')
+const USER_THEMES = join(USER_ROOT, 'themes')
+const PACKAGE_THEMES = join(ROOT, 'assets', 'themes')
+
+const CONTENT_TYPES = {
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
+}
+
+const TONE_KEYS = ['think', 'shell', 'read', 'write', 'search', 'web', 'agent', 'plan']
+
+/** Host half: theme registry + saving UI-created themes under ~/.dsh/inline-studio. */
+export function apply(ctx) {
   try {
     buildThemeRegistry()
   } catch (error) {
     console.warn(`[dsh-inline-studio] theme registry: ${error.message}`)
   }
+  ctx.inject(['webServer'], (scope) => {
+    scope.effect(() => scope.webServer.register({
+      kind: 'prefix',
+      path: '/inline-studio',
+      handler: (request, response) => handle(request, response),
+    }), 'dsh-inline-studio: theme routes')
+  })
+}
+
+function readManifests(dir, kind, baseOf) {
+  const themes = {}
+  if (!existsSync(dir)) return themes
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+    const file = join(dir, entry.name, 'theme.json')
+    if (!existsSync(file)) continue
+    try {
+      themes[entry.name] = {
+        id: entry.name,
+        kind,
+        base: baseOf(entry.name),
+        manifest: JSON.parse(readFileSync(file, 'utf8')),
+      }
+    } catch (error) {
+      console.warn(`[dsh-inline-studio] skip theme "${entry.name}": ${error.message}`)
+    }
+  }
+  return themes
+}
+
+function registry() {
+  const themes = {
+    ...readManifests(PACKAGE_THEMES, 'builtin', (id) => `themes/${id}/`),
+    ...readManifests(USER_THEMES, 'user', (id) => `/inline-studio/themes/${id}/`),
+  }
+  const ids = Object.keys(themes).sort()
+  for (const id of ids) delete themes[id].id
+  const active = ids.find((id) => themes[id].manifest.default === true) ?? ids[0] ?? ''
+  return { rev: Date.now(), active, themes }
+}
+
+function json(response, status, value) {
+  const body = JSON.stringify(value)
+  response.statusCode = status
+  response.setHeader('content-type', 'application/json; charset=utf-8')
+  response.setHeader('cache-control', 'no-store')
+  response.end(body)
+}
+
+function sameOrigin(request) {
+  const origin = request.headers.origin
+  if (origin === undefined) return true
+  const host = request.headers.host
+  return host !== undefined && (origin === `http://${host}` || origin === `https://${host}`)
+}
+
+function readBody(request, limit = 64 * 1024 * 1024) {
+  return new Promise((resolvePromise, reject) => {
+    let size = 0
+    const chunks = []
+    request.on('data', (chunk) => {
+      size += chunk.length
+      if (size > limit) {
+        reject(new Error('payload too large'))
+        request.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    request.on('end', () => resolvePromise(Buffer.concat(chunks)))
+    request.on('error', reject)
+  })
+}
+
+function safeId(value) {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(value)
+}
+
+function filePathFor(id, key) {
+  if (key === 'scene') return join('scene.webp')
+  const [tone, kind] = key.split('.')
+  if (!TONE_KEYS.includes(tone)) return null
+  if (kind === 'idle') return join('idle', `${tone}.webp`)
+  if (kind === 'work') return join('work', `${tone}.webp`)
+  if (kind === 'head') return join('heads', `${tone}.webp`)
+  if (kind === 'headWork') return join('heads-work', `${tone}.webp`)
+  return null
+}
+
+async function saveTheme(request, response) {
+  if (!sameOrigin(request)) {
+    json(response, 403, { error: 'origin rejected' })
+    return
+  }
+  let payload
+  try {
+    payload = JSON.parse((await readBody(request)).toString('utf8'))
+  } catch {
+    json(response, 400, { error: 'invalid payload' })
+    return
+  }
+  if (payload === null || typeof payload !== 'object' || !safeId(payload.id) || typeof payload.manifest !== 'object') {
+    json(response, 400, { error: 'invalid theme' })
+    return
+  }
+  const files = payload.files !== null && typeof payload.files === 'object' ? payload.files : {}
+  const target = join(USER_THEMES, payload.id)
+  const temp = join(USER_THEMES, `.tmp-${payload.id}-${Date.now()}`)
+  try {
+    mkdirSync(join(temp, 'idle'), { recursive: true })
+    mkdirSync(join(temp, 'work'), { recursive: true })
+    mkdirSync(join(temp, 'heads'), { recursive: true })
+    mkdirSync(join(temp, 'heads-work'), { recursive: true })
+    for (const [key, data] of Object.entries(files)) {
+      const relative = filePathFor(payload.id, key)
+      if (relative === null || typeof data !== 'string') continue
+      writeFileSync(join(temp, relative), Buffer.from(data, 'base64'))
+    }
+    writeFileSync(join(temp, 'theme.json'), JSON.stringify(payload.manifest, null, 2) + '\n')
+    rmSync(target, { recursive: true, force: true })
+    renameSync(temp, target)
+  } catch (error) {
+    rmSync(temp, { recursive: true, force: true })
+    json(response, 500, { error: error.message })
+    return
+  }
+  json(response, 200, registry())
+}
+
+function serveFile(request, response, pathname) {
+  const prefix = '/inline-studio/themes/'
+  if (!pathname.startsWith(prefix)) {
+    json(response, 404, { error: 'not found' })
+    return
+  }
+  const rest = pathname.slice(prefix.length)
+  const slash = rest.indexOf('/')
+  if (slash < 0) {
+    json(response, 404, { error: 'not found' })
+    return
+  }
+  const id = rest.slice(0, slash)
+  if (!safeId(id)) {
+    json(response, 404, { error: 'not found' })
+    return
+  }
+  const relative = decodeURIComponent(rest.slice(slash + 1))
+  const base = resolve(USER_THEMES, id)
+  const file = resolve(base, relative)
+  if (file !== base && !file.startsWith(base + sep)) {
+    json(response, 403, { error: 'forbidden' })
+    return
+  }
+  if (!existsSync(file) || !statSync(file).isFile()) {
+    json(response, 404, { error: 'not found' })
+    return
+  }
+  response.statusCode = 200
+  response.setHeader('content-type', CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream')
+  response.setHeader('cache-control', 'no-store')
+  response.end(readFileSync(file))
+}
+
+async function handle(request, response) {
+  let pathname = '/'
+  try {
+    pathname = new URL(request.url ?? '/', 'http://localhost').pathname
+  } catch {
+    json(response, 400, { error: 'bad url' })
+    return
+  }
+  if (request.method === 'GET' && pathname === '/inline-studio/registry') {
+    json(response, 200, registry())
+    return
+  }
+  if (request.method === 'POST' && pathname === '/inline-studio/themes') {
+    await saveTheme(request, response)
+    return
+  }
+  if (request.method === 'GET' && pathname.startsWith('/inline-studio/themes/')) {
+    serveFile(request, response, pathname)
+    return
+  }
+  json(response, 404, { error: 'not found' })
 }

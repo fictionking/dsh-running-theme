@@ -89,6 +89,12 @@ const t = (key) => ({
   themeEdit: '编辑',
   themeCopyEdit: '复制并编辑',
   themePreparing: '准备中…',
+  themePick: '选择主题',
+  themeDemo: '演示',
+  themeStop: '停止',
+  themeUse: '使用',
+  themeClose: '关闭',
+  themeDescEmpty: '暂无介绍',
 }[key] || key)
 
 const prepared = {
@@ -258,7 +264,15 @@ async function renderStudio(clickIndex) {
       const target = buttons.filter((button) => button.textContent !== '← 返回')[clickIndex]
       if (target) await act(async () => { target.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
     }
-    const html = container.innerHTML
+    const style = container.querySelector('style') ? container.querySelector('style').outerHTML : ''
+    let html
+    if (clickIndex === undefined) {
+      const pageEl = container.querySelector('.dsi-theme-page')
+      html = pageEl ? pageEl.outerHTML : container.innerHTML
+    } else {
+      const backdrop = dom.window.document.querySelector('.dsi-modal-backdrop')
+      html = style + (backdrop ? backdrop.outerHTML : container.innerHTML)
+    }
     await act(async () => { reactRoot.unmount() })
     return html
   } finally {
@@ -292,6 +306,11 @@ const page = (title, sections) => `<!doctype html>
   .panel-title{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.45;margin-bottom:8px}
   .row{padding:2px 0;min-height:34px}
   .gap{height:10px}
+  .panel .dsi-modal-backdrop{position:relative;inset:auto;z-index:auto;padding:0;background:transparent;display:block}
+  .panel .dsi-modal{width:100%;max-height:none;box-shadow:none;background:#1b1a20;color:#e9ebf0}
+  .panel .dsi-modal .dsi-btn{border-color:rgba(255,255,255,.25);color:#e9ebf0}
+  .panel .dsi-modal .dsi-btn.is-primary{border-color:#7ea2ff;color:#7ea2ff}
+  .panel .dsi-modal .dsi-input{color:#e9ebf0;border-color:rgba(255,255,255,.2)}
 </style></head><body>
 <h1>dsh-inline-studio · ${title}</h1>
 ${sections.join('\n')}

@@ -33,6 +33,13 @@ const ZH = {
   themeCurrent: '当前主题',
   themeChange: '更换主题',
   themeNew: '新建主题',
+  themePick: '选择主题',
+  themeDemo: '演示',
+  themeUse: '使用',
+  themeStop: '停止',
+  themeClose: '关闭',
+  themeEdit: '编辑',
+  themeCopyEdit: '复制并编辑',
 }
 const t = (key) => ZH[key] ?? key
 
@@ -300,7 +307,7 @@ test('chips use the packaged circular head when asset resolution is available', 
   const ToolStudio = entry(registrations, (row) => row.options.key === 'tool-call').component
   const html = renderToStaticMarkup(React.createElement(ToolStudio, props(fixture.bash)))
   assert.match(html, /class="dsi-avatar-img"/)
-  assert.match(html, /src="\/plugins\/@local\/dsh-inline-studio\/assets\/themes\/animal-crossing\/heads\/shell\.webp"/)
+  assert.match(html, /src="\/plugins\/@local\/dsh-inline-studio\/assets\/themes\/cozy-town\/heads\/shell\.webp"/)
 })
 
 
@@ -383,8 +390,9 @@ test('theme studio renders on the bundle config slot', async () => {
   assert.equal(entry(registrations, (row) => row.options.name === 'plugins.bundle.config').options.key, '@local/dsh-inline-studio')
   const page = renderToStaticMarkup(React.createElement(Studio, { view: 'page', t }))
   assert.match(page, /当前主题/)
-  assert.match(page, /更换主题/)
+  assert.match(page, /选择主题/)
   assert.match(page, /新建主题/)
+  assert.match(page, /dsi-theme-demo-label|dsi-theme-preview/)
   assert.match(page, /dsi-theme-preview/)
   const summary = renderToStaticMarkup(React.createElement(Studio, { view: 'summary', t }))
   assert.match(summary, /当前主题/)

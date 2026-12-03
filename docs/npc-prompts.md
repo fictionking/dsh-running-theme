@@ -1,12 +1,12 @@
-# 8 工位 NPC · 动森风人类角色（3×3 一张出）
+# 8 工位 NPC · 小镇卡通风人类角色（3×3 一张出）
 
-v2：放弃抽象小精灵，改成《动物森友会》那种 Q 版卡通人类村民。
+v2：放弃抽象小精灵，改成《温馨小镇》那种 Q 版卡通人类村民。
 一张 3×3 九宫格出 8 个角色，第 9 格留空；后续按“同角色换姿势”补空闲/工作帧。
 
 ## 主提示词（中文，直接整段复制）
 
 ```text
-一张 3×3 九宫格角色设定图。任天堂《动物森友会》风格的 Q 版卡通人类村民：
+一张 3×3 九宫格角色设定图。任天堂《温馨小镇》风格的 Q 版卡通人类村民：
 2 头身，大圆头，豆豆眼，小腮红，圆鼻子，短手短脚，圆润轮廓；柔和平涂，粉彩配色，
 干净细描边（深棕 #3A2E28，统一粗细），温暖明亮，表情友善。
 所有角色同一身高比例、同一正面站姿、同一视角、同一光照（左上柔光），全身完整。
@@ -37,7 +37,7 @@ v2：放弃抽象小精灵，改成《动物森友会》那种 Q 版卡通人类
 ## 英文版（Flux / MJ / SDXL 用）
 
 ```text
-A 3x3 character sheet of Animal Crossing-style chibi human villagers, 2-head-tall,
+A 3x3 character sheet of Cozy Town-style chibi human villagers, 2-head-tall,
 big round heads, dot eyes, blush cheeks, tiny limbs, soft flat pastel colors, clean thin
 dark-brown outlines, warm and friendly, identical proportions, identical front standing
 pose, identical camera and soft top-left lighting. Ivory background (#F6F7F9), nine equal
@@ -75,7 +75,7 @@ No text, no title, no numbers, no logo, no watermark, no signature, no fancy bor
 ## 公共前缀（每条前面都加）
 
 ```text
-以参考图中的角色为唯一形象，严格保持动森风 Q 版、2 头身比例、发型、服装、配色和描边完全不变；
+以参考图中的角色为唯一形象，严格保持小镇卡通风 Q 版、2 头身比例、发型、服装、配色和描边完全不变；
 人物正面全身，双手自然，动作幅度小、速度慢，表情放松。
 ```
 
@@ -161,7 +161,7 @@ No text, no title, no numbers, no logo, no watermark, no signature, no fancy bor
 
 ```text
 在参考图这张 3×3 角色设定图上做局部添加。保持原有 8 个角色的脸、发型、服装、姿势、比例、
-配色、描边和位置完全不变；保持 Q 版动森风和米白背景，保留原有格子分隔线；
+配色、描边和位置完全不变；保持 Q 版小镇卡通风和米白背景，保留原有格子分隔线；
 不新增人物，不写字，不改变构图。
 
 只在每个格子的角色周围添加对应的小道具：道具贴在角色脚边、身后或手边，不遮挡脸和身体，
