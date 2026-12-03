@@ -53,6 +53,15 @@ const t = (key) => ({
   noOutput: '暂无输出',
   thinking: '思考过程',
   chars: '字',
+  working: '正在深度求索',
+  'station.think': '思考',
+  'station.shell': '命令',
+  'station.read': '文件',
+  'station.write': '写入',
+  'station.search': '搜索',
+  'station.web': '网络',
+  'station.agent': '代理',
+  'station.plan': '计划',
 }[key] || key)
 
 const prepared = {
@@ -127,6 +136,74 @@ const reasoning = renderToStaticMarkup(React.createElement(Reason, {
 
 const expanded = await renderExpanded(nested)
 
+const Banner = registrations.find((row) => row.options.id === 'dsh-inline-studio-running').component
+
+/** Render the running-row banner against a fake chat snapshot and a fake host. */
+async function renderBanner() {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    observer: Object.getOwnPropertyDescriptor(globalThis, 'MutationObserver'),
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  try {
+    const host = dom.window.document.createElement('div')
+    host.setAttribute('data-chat-running', '')
+    host.innerHTML = '<span>深度求索中，用时 1 分 5 秒</span>'
+    dom.window.document.body.appendChild(host)
+
+    const node = (callId, name, time, root) => ({
+      kind: 'tool-call',
+      location: { kind: 'turn', turn: { turn: 3 } },
+      data: { root: { callId, name, time, subCalls: [], ...root } },
+    })
+    const start = (callId, name, time, argsRaw) => node(callId, name, time, { phase: 'start', argsRaw, turn: 3 })
+    const done = (callId, name, time, argsRaw) => node(callId, name, time, {
+      kind: 'tool-result',
+      call: { name, argsRaw },
+      content: [{ type: 'text', text: 'ok' }],
+      isError: false,
+    })
+    const snapshot = {
+      timeline: { turns: new Map([[3, { turn: 3, status: 'open', start: { time: Date.now() - 65_000 } }]]) },
+      nodes: {
+        values: () => [
+          done('a', 'read', 1, '{"file_path":"/tmp/a.txt"}'),
+          done('b', 'grep', 2, '{"pattern":"station"}'),
+          start('c', 'bash', 3, '{"command":"npm test"}'),
+        ],
+      },
+    }
+
+    const { createRoot } = require('react-dom/client')
+    const { act } = React
+    const container = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(container)
+    const reactRoot = createRoot(container)
+    await act(async () => {
+      reactRoot.render(React.createElement(Banner, { useChat: (selector) => selector(snapshot), t }))
+    })
+    const html = host.outerHTML
+    await act(async () => { reactRoot.unmount() })
+    return html
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+    if (previous.observer === undefined) delete globalThis.MutationObserver
+    else Object.defineProperty(globalThis, 'MutationObserver', previous.observer)
+  }
+}
+
+const banner = await renderBanner()
+
 const panel = (title, inner, dark) => `
 <section class="panel ${dark ? 'dark' : 'light'}">
   <div class="panel-title">${title}</div>
@@ -149,6 +226,8 @@ ${sections.join('\n')}
 </body></html>`
 
 writeFileSync(join(root, 'assets', 'preview.html'), page('静态渲染预览', [
+  panel('正在深度求索：一排工位 · 亮色', banner, false),
+  panel('正在深度求索：一排工位 · 暗色', banner, true),
   panel('工具调用：一排小精灵 · 亮色', render(fixture.bash) + '<div class="gap"></div>' + render(prepared) + '<div class="gap"></div>' + render(failed), false),
   panel('工具调用：一排小精灵 · 暗色', render(nested), true),
   panel('思考正文（展开后）· 暗色', reasoning, true),

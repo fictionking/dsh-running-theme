@@ -198,3 +198,90 @@ test('reasoning body keeps raw text and running state', async () => {
   assert.match(html, /先确认宿主槽位/)
   assert.match(html, /is-thinking/)
 })
+
+test('live running row is replaced by a row of workstation banners', async () => {
+  const registrations = await loadBundle()
+  const Banner = entry(registrations, (row) => row.options.id === 'dsh-inline-studio-running').component
+  assert.equal(entry(registrations, (row) => row.options.id === 'dsh-inline-studio-running').options.name, 'conversation.composer.dock')
+
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  const previousObserver = Object.getOwnPropertyDescriptor(globalThis, 'MutationObserver')
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  try {
+    const host = dom.window.document.createElement('div')
+    host.setAttribute('data-chat-running', '')
+    host.innerHTML = '<span class="native-running">深度求索中</span>'
+    dom.window.document.body.appendChild(host)
+
+    const startedAt = Date.now() - 65_000
+    const call = (callId, name, phase, time, argsRaw = '{"command":"ls"}') => ({
+      kind: 'tool-call',
+      location: { kind: 'turn', turn: { turn: 7 } },
+      data: { root: { phase, callId, name, argsRaw, turn: 7, time, subCalls: [] } },
+    })
+    const done = {
+      kind: 'tool-call',
+      location: { kind: 'turn', turn: { turn: 7 } },
+      data: { root: { kind: 'tool-result', callId: 'call-read', name: 'read', call: { name: 'read', argsRaw: '{"file_path":"/tmp/a.txt"}' }, content: [{ type: 'text', text: 'ok' }], isError: false, time: 2, subCalls: [] } },
+    }
+    const snapshot = {
+      timeline: { turns: new Map([[7, { turn: 7, status: 'open', start: { time: startedAt } }]]) },
+      nodes: { values: () => [done, call('call-bash', 'bash', 'start', 3)] },
+    }
+
+    const container = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(React.createElement(Banner, { useChat: (selector) => selector(snapshot), t }))
+    })
+
+    assert.equal(host.getAttribute('data-dsi-running'), '')
+    const row = host.querySelector('.dsi-running-row')
+    assert.ok(row, 'banner replaces the native running text')
+    const stations = [...host.querySelectorAll('.dsi-station')]
+    assert.deepEqual(
+      stations.map((node) => node.getAttribute('data-station')),
+      ['think', 'shell', 'read', 'write', 'search', 'web', 'agent', 'plan'],
+      'every workstation stays visible even without work',
+    )
+    const active = stations.filter((node) => node.getAttribute('data-active') === 'true')
+    assert.deepEqual(active.map((node) => node.getAttribute('data-station')), ['shell'])
+    assert.match(active[0].querySelector('.dsi-sprite').getAttribute('class'), /is-running/)
+    const idle = stations.filter((node) => node.getAttribute('data-idle') === 'true')
+    assert.deepEqual(idle.map((node) => node.getAttribute('data-station')), ['think', 'write', 'search', 'web', 'agent', 'plan'])
+    assert.equal(stations.find((node) => node.getAttribute('data-station') === 'read').getAttribute('data-active'), 'false')
+    assert.ok(host.querySelector('.dsi-station-clock'), 'elapsed clock survives')
+    assert.ok(host.querySelector('.native-running'), 'native text stays in the DOM, hidden by CSS')
+
+    const thinkingOnly = {
+      timeline: { turns: new Map([[7, { turn: 7, status: 'open', start: { time: startedAt } }]]) },
+      nodes: { values: () => [] },
+    }
+    await act(async () => {
+      root.render(React.createElement(Banner, { useChat: (selector) => selector(thinkingOnly), t }))
+    })
+    const think = host.querySelector('[data-station="think"]')
+    assert.equal(think.getAttribute('data-active'), 'true', 'thinking is work too')
+    assert.equal(think.getAttribute('data-idle'), 'false')
+    assert.match(think.querySelector('.dsi-sprite').getAttribute('class'), /is-thinking/)
+
+    await act(async () => { root.unmount() })
+    assert.equal(host.getAttribute('data-dsi-running'), null)
+    assert.equal(host.querySelector('.dsi-running-row'), null)
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
+})

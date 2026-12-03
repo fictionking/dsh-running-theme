@@ -31,6 +31,14 @@
    结论：本插件的思考正文在当前 profile 下**不会渲染**（被翻译正文遮住）。这是有意保留的取舍，见下。
 4. **顺手修掉一个会让详情卡变丑的真 bug。** tool-result 的 `content` 块用的是 `type: 'text' | 'image'`，不是 `kind`；旧代码按 `kind` 判断，结果把整个块 `JSON.stringify` 成转义字符串显示。现在按 `type` 取文本，图片显示 `[image]`。
 
+## 工位 banner（2026-12-03 追加）
+
+- 目标行是 ChatView 底部的 `RunningStatus`（`[data-chat-running]`，文案“正在深度求索中，用时 …”），它**没有槽位**。
+- 做法：在 `conversation.composer.dock` 注册一个静默条目（`id: dsh-inline-studio-running`），用 `useChat` 读当前 turn 的 tool-call 节点，`createPortal` 到 `[data-chat-running]` 里；宿主加 `data-dsi-running`，原生子节点用 CSS 隐藏。turn 结束节点消失时 portal 自动卸载。
+- **所有工位常驻**：思考 / 命令 / 文件 / 写入 / 搜索 / 网络 / 代理 / 计划（`工具` 仅在有 other 调用时出现）。没活的工位 `data-idle` 变淡，有活的 `data-active` 亮起并播放动画；没有工具在跑时“思考”亮起。
+- 文案映射：“正在分析请求”（`message.stepProcess.thinking`）属于**思考**工位；`bash/pwsh/terminal/run_code` → 命令；`read/read_image` → 文件；`write/edit` → 写入；`grep/glob/inspect` → 搜索；`web_search/web_fetch` → 网络；`subagent/*` → 代理；`todo/goal/plan` → 计划。
+- 风险：这是 DOM 契约（`data-chat-running` + 宿主内 portal），不是 slot 契约；DSH 改这段渲染时要回来改 `useRunningHost`。
+
 ## 当前实现
 
 | 路径 | 作用 |
@@ -41,7 +49,7 @@
 | `client.js` | 全部 UI 与槽位注册逻辑（约 470 行） |
 | `locale/zh.json` / `locale/en.json` | 插件管理页的标题与描述 |
 | `icon.svg` | 原创图标（小精灵 + 加号徽标） |
-| `test/render.test.mjs` | 6 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文） |
+| `test/render.test.mjs` | 7 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文、工位 banner 与 portal 清理） |
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/preview.mjs` | 生成 `assets/preview.html`（可再截图） |
 | `assets/preview-*.png` | 组件静态渲染预览 |
@@ -136,4 +144,5 @@ plugin_manager remove_bundle target=@local/dsh-inline-studio
 2. 决定思考正文的归属：保持“让位 CoT 翻译”，还是用插件 Config 暴露开关（`priority` 二选一），或改成和翻译插件协作。
 3. 若要在折叠态也看到小精灵：研究替换 `turn-process` 组头（有 `useChatGroup` 钩子），但要复刻展开/收起、动效与 `data-chat-*` 契约，风险高。
 4. 插件 Config：动画开关、chip 密度、是否投射 sub-call；先用 `Config` + `configForms` 做，再考虑 settings 行。
-5. 把 `test/render.test.mjs` 扩到 `openFile`/`inspectCall` 回调与长输出滚动；补一条“锚点唯一”的断言（已有 `detail 不重复 anchor` 的反向断言）。
+5. 工位 banner 目前固定 8 个工位；若要“按 profile 配工位”，与下面的 Config 一起做。
+6. 把 `test/render.test.mjs` 扩到 `openFile`/`inspectCall` 回调与长输出滚动；补一条“锚点唯一”的断言（已有 `detail 不重复 anchor` 的反向断言）。

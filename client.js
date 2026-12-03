@@ -2,8 +2,9 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-inline-studio',
   factory(require) {
     const React = require('react')
+    const ReactDom = require('react-dom')
     const h = React.createElement
-    const useState = React.useState
+    const { useEffect, useMemo, useState } = React
 
     const NS = 'dshInlineStudio'
 
@@ -21,6 +22,16 @@ window.__ModuleLoader__.load({
       thinking: '思考过程',
       chars: '字',
       truncated: '已截断',
+      working: '正在深度求索',
+      'station.think': '思考',
+      'station.shell': '命令',
+      'station.read': '文件',
+      'station.write': '写入',
+      'station.search': '搜索',
+      'station.web': '网络',
+      'station.agent': '代理',
+      'station.plan': '计划',
+      'station.other': '工具',
     }
 
     const en = {
@@ -37,6 +48,16 @@ window.__ModuleLoader__.load({
       thinking: 'Reasoning',
       chars: 'chars',
       truncated: 'truncated',
+      working: 'Working',
+      'station.think': 'Thinking',
+      'station.shell': 'Shell',
+      'station.read': 'Files',
+      'station.write': 'Write',
+      'station.search': 'Search',
+      'station.web': 'Web',
+      'station.agent': 'Agents',
+      'station.plan': 'Plan',
+      'station.other': 'Tools',
     }
 
     const CSS = `
@@ -81,6 +102,19 @@ window.__ModuleLoader__.load({
 .dsi-reason{display:flex;flex-direction:column;gap:5px;min-width:0}
 .dsi-reason-title{font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px;font-weight:500}
 .dsi-raw{margin:0;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:1.6;opacity:.82}
+[data-chat-running][data-dsi-running]{display:block!important;min-height:0}
+[data-chat-running][data-dsi-running]>*:not([data-dsi-running-body]){display:none!important}
+.dsi-running-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0;min-height:34px;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px}
+.dsi-station{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 3px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.28));border-radius:10px;opacity:.55;transition:opacity .18s ease,border-color .18s ease,background .18s ease}
+.dsi-station[data-idle='true']:not([data-active='true']){opacity:.45}
+.dsi-station[data-active='true']{opacity:1;border-color:var(--dsw-alias-brand-primary, #4f7cff)}
+.dsi-station-label{white-space:nowrap}
+.dsi-station-count{flex:none;font-size:11px;line-height:14px;opacity:.55;font-variant-numeric:tabular-nums}
+.dsi-station-clock{margin-left:auto;flex:none;font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption, rgba(128,128,128,.8));font-variant-numeric:tabular-nums}
+.dsi-visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion: reduce){
+  .dsi-station{transition:none}
+}
 `
 
     const TONE_COLORS = {
@@ -444,6 +478,168 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // Always-on workstations, in a stable left-to-right order. `other` only
+    // joins the row when a call actually lands there, so the row stays readable.
+    const STATION_ORDER = ['think', 'shell', 'read', 'write', 'search', 'web', 'agent', 'plan']
+
+    function openTurnOf(snapshot) {
+      const turns = snapshot && snapshot.timeline ? snapshot.timeline.turns : undefined
+      if (!turns || typeof turns.values !== 'function') return undefined
+      let open
+      for (const turn of turns.values()) {
+        if (turn && turn.status === 'open') open = turn
+      }
+      return open
+    }
+
+    function collectStations(snapshot, turnNumber) {
+      const stations = new Map()
+      const nodes = snapshot && snapshot.nodes && typeof snapshot.nodes.values === 'function'
+        ? snapshot.nodes.values()
+        : []
+      for (const node of nodes) {
+        if (!node || node.kind !== 'tool-call') continue
+        const root = node.data && node.data.root
+        if (!root) continue
+        const locationTurn = node.location && node.location.turn && typeof node.location.turn.turn === 'number'
+          ? node.location.turn.turn
+          : undefined
+        const blockTurn = typeof root.turn === 'number' ? root.turn : undefined
+        const nodeTurn = locationTurn !== undefined ? locationTurn : blockTurn
+        if (turnNumber !== undefined && nodeTurn !== turnNumber) continue
+        const name = nameOf(root)
+        const tone = toneOf(name)
+        const running = !('kind' in root)
+        const time = typeof root.time === 'number' ? root.time : 0
+        const current = stations.get(tone)
+        if (current) {
+          current.count += 1
+          current.running = current.running || running
+          if (running || time >= current.time) {
+            current.name = name
+            current.time = time
+          }
+        } else {
+          stations.set(tone, { tone, name, running, time, count: 1 })
+        }
+      }
+      const list = STATION_ORDER.map((tone) => {
+        const found = stations.get(tone)
+        return {
+          tone,
+          name: found ? found.name : '',
+          count: found ? found.count : 0,
+          running: found ? found.running : false,
+        }
+      })
+      if (stations.has('other')) {
+        const other = stations.get('other')
+        list.push({ tone: 'other', name: other.name, count: other.count, running: other.running })
+      }
+      // With no tool in flight the model itself is the workstation at work.
+      if (!list.some((station) => station.running)) {
+        list.find((station) => station.tone === 'think').running = true
+      }
+      return list
+    }
+
+    function formatClock(startTime, now) {
+      const total = Math.max(0, Math.floor((now - startTime) / 1000))
+      const minutes = Math.floor(total / 60)
+      const seconds = total % 60
+      return minutes > 0 ? minutes + ':' + String(seconds).padStart(2, '0') : total + 's'
+    }
+
+    /** Mount a body inside the Chat running row so the banner replaces its text. */
+    function useRunningHost() {
+      const [mount, setMount] = useState(null)
+      useEffect(() => {
+        if (typeof document === 'undefined') return undefined
+        let current = null
+        const attach = (host) => {
+          if (current !== null) {
+            current.host.removeAttribute('data-dsi-running')
+            if (current.body.parentNode === current.host) current.host.removeChild(current.body)
+            current = null
+          }
+          if (!host) {
+            setMount(null)
+            return
+          }
+          const body = document.createElement('div')
+          body.setAttribute('data-dsi-running-body', '')
+          host.setAttribute('data-dsi-running', '')
+          host.appendChild(body)
+          current = { host, body }
+          setMount(body)
+        }
+        const check = () => {
+          const host = document.querySelector('[data-chat-running]')
+          if (current !== null && host === current.host && current.body.isConnected) return
+          attach(host)
+        }
+        check()
+        const Observer = typeof MutationObserver === 'function' ? MutationObserver : undefined
+        const observer = Observer === undefined ? undefined : new Observer(check)
+        if (observer !== undefined) observer.observe(document.body, { childList: true, subtree: true })
+        return () => {
+          if (observer !== undefined) observer.disconnect()
+          attach(null)
+        }
+      }, [])
+      return mount
+    }
+
+    function RunningBannerView({ useChat, t }) {
+      const tr = typeof t === 'function' ? t : (key) => key
+      const snapshot = useChat((value) => value)
+      const open = openTurnOf(snapshot)
+      const startTime = open && open.start ? open.start.time : undefined
+      const [now, setNow] = useState(() => Date.now())
+      useEffect(() => {
+        if (typeof startTime !== 'number') return undefined
+        setNow(Date.now())
+        const timer = setInterval(() => setNow(Date.now()), 1000)
+        return () => clearInterval(timer)
+      }, [typeof startTime === 'number' ? startTime : -1])
+      const stations = useMemo(
+        () => collectStations(snapshot, open ? open.turn : undefined),
+        [snapshot, open],
+      )
+      const mount = useRunningHost()
+      if (mount === null) return null
+      const clock = typeof startTime === 'number' ? formatClock(startTime, now) : ''
+      return ReactDom.createPortal(
+        h('div', { className: 'dsi-running-row', 'data-dsi-running-row': '' },
+          h(StyleTag, { key: 'style' }),
+          h('span', { className: 'dsi-visually-hidden', role: 'status', 'aria-live': 'polite' }, tr('working')),
+          stations.map((station) => h('span', {
+            key: station.tone,
+            className: 'dsi-station',
+            'data-active': station.running ? 'true' : 'false',
+            'data-idle': station.count === 0 && !station.running ? 'true' : 'false',
+            'data-station': station.tone,
+            title: tr('station.' + station.tone) + (station.count > 1 ? ' ×' + station.count : ''),
+          },
+            h(Sprite, {
+              tone: station.tone,
+              state: station.running ? (station.tone === 'think' ? 'thinking' : 'running') : '',
+              size: 20,
+            }),
+            h('span', { className: 'dsi-station-label' }, tr('station.' + station.tone)),
+            station.count > 1 ? h('span', { className: 'dsi-station-count' }, '×' + station.count) : null,
+          )),
+          clock ? h('span', { className: 'dsi-station-clock' }, clock) : null,
+        ),
+        mount,
+      )
+    }
+
+    function RunningBanner(props) {
+      if (typeof props.useChat !== 'function') return null
+      return h(RunningBannerView, props)
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -465,6 +661,15 @@ window.__ModuleLoader__.load({
           priority: 50,
           locale: NS,
         }, ReasoningStudio))
+        // The live "深度求索中" row is rendered by ChatView, not a slot of its own;
+        // a silent session-scoped entry is mounted in the composer dock and portals
+        // the workstation banner into `[data-chat-running]`.
+        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+          name: 'conversation.composer.dock',
+          id: 'dsh-inline-studio-running',
+          order: 90,
+          locale: NS,
+        }, RunningBanner))
       },
     }
   },
