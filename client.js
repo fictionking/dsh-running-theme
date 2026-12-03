@@ -116,7 +116,7 @@ window.__ModuleLoader__.load({
 .dsi-scene-npc::after{content:'';position:absolute;left:50%;bottom:1px;width:56%;height:7%;transform:translateX(-50%);border-radius:50%;background:rgba(20,16,24,.16);filter:blur(1px);pointer-events:none}
 .dsi-scene-npc[data-active='true']{transform:translateX(-50%) translateY(-2px)}
 .dsi-scene-img{height:100%;width:auto;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
-.dsi-think-avatar{width:36px;height:36px;border-radius:50%;display:block;flex:none}
+.dsi-think-avatar{width:16px;height:16px;border-radius:50%;display:block;flex:none}
 [data-dsi-native-think]{display:none!important}
 .dsi-running-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 0;min-height:58px;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px}
 .dsi-station{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 3px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.28));border-radius:12px;opacity:.55;transition:opacity .18s ease,border-color .18s ease,background .18s ease}
@@ -493,7 +493,7 @@ window.__ModuleLoader__.load({
           title: label + ' · ' + t(status.key),
           onClick: () => onSelect(callId),
         },
-          h(Avatar, { tone: toneOf(name), state: status.state, size: entry.depth > 0 ? 14 : 16 }),
+          h(Avatar, { tone: toneOf(name), state: status.state, size: 16 }),
           entry.depth > 0 ? h('span', { className: 'dsi-branch' }, '↳') : null,
           h('span', { className: 'dsi-chip-label' }, label),
           h('span', { className: 'dsi-dot', 'data-state': status.state, 'aria-hidden': 'true' }),
@@ -750,15 +750,13 @@ window.__ModuleLoader__.load({
           const disclosure = row.querySelector('[data-disclosure-row]')
           const first = disclosure === null ? null : disclosure.firstElementChild
           if (first === null) continue
-          disclosure.style.height = '36px'
-          disclosure.style.overflow = 'visible'
           const icon = first.querySelector('svg')
           if (icon !== null && !icon.hasAttribute('data-dsi-native-think')) {
             icon.setAttribute('data-dsi-native-think', '')
           }
-          first.style.width = '36px'
-          first.style.height = '36px'
-          first.style.minWidth = '36px'
+          first.style.width = '16px'
+          first.style.height = '16px'
+          first.style.minWidth = '16px'
           first.style.overflow = 'visible'
           first.style.display = 'inline-flex'
           first.style.alignItems = 'center'
