@@ -228,7 +228,7 @@ window.__ModuleLoader__.load({
 .dsi-scene-bg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .dsi-scene-npc{position:absolute;transform:translateX(-50%);aspect-ratio:1;display:flex;align-items:flex-end;justify-content:center}
 .dsi-scene-npc::after{content:'';position:absolute;left:50%;bottom:1px;width:56%;height:7%;transform:translateX(-50%);border-radius:50%;background:rgba(20,16,24,.16);filter:blur(1px);pointer-events:none}
-.dsi-scene-npc[data-active='true']{transform:translateX(-50%) translateY(-2px)}
+.dsi-scene-npc[data-active='true']{transform:translateX(-50%)}
 .dsi-scene-img{height:100%;width:auto;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .dsi-think-avatar{width:16px;height:16px;border-radius:50%;display:block;flex:none}
 [data-dsi-native-think]{display:none!important}
@@ -487,14 +487,14 @@ window.__ModuleLoader__.load({
           plan: { left: 91, bottom: 6, height: 40 },
         },
         work: {
-          think: { left: 7, bottom: 9, height: 38 },
-          shell: { left: 19, bottom: 8, height: 42 },
-          read: { left: 31, bottom: 10, height: 40 },
-          write: { left: 43, bottom: 6, height: 41 },
-          search: { left: 55, bottom: 9, height: 40 },
-          web: { left: 67, bottom: 6, height: 42 },
-          agent: { left: 79, bottom: 10, height: 38 },
-          plan: { left: 91, bottom: 7, height: 40 },
+          think: { left: 7, bottom: 8, height: 38 },
+          shell: { left: 19, bottom: 7, height: 42 },
+          read: { left: 31, bottom: 9, height: 40 },
+          write: { left: 43, bottom: 5, height: 41 },
+          search: { left: 55, bottom: 8, height: 40 },
+          web: { left: 67, bottom: 5, height: 42 },
+          agent: { left: 79, bottom: 9, height: 38 },
+          plan: { left: 91, bottom: 6, height: 40 },
         },
       },
     }
@@ -608,8 +608,9 @@ window.__ModuleLoader__.load({
 
     function themePath(theme, relative) {
       if (!relative) return ''
-      if (theme.kind === 'user') return theme.base + relative
-      return assetUrl(theme.base + relative)
+      const suffix = theme.rev ? '?v=' + encodeURIComponent(theme.rev) : ''
+      if (theme.kind === 'user') return theme.base + relative + suffix
+      return assetUrl(theme.base + relative + suffix)
     }
 
     function themeImage(theme, kind, tone) {
@@ -674,10 +675,12 @@ window.__ModuleLoader__.load({
         const response = await fetch('/inline-studio/registry', { cache: 'no-store' })
         if (!response.ok) return { list: [], active: '' }
         const registry = await response.json()
+        const rev = String(registry.rev || '')
         const list = Object.entries(registry.themes || {}).map(([id, entry]) => ({
           id,
           kind: entry.kind === 'user' ? 'user' : 'builtin',
           base: entry.base,
+          rev,
           manifest: entry.manifest,
         }))
         return { list, active: registry.active || '' }
@@ -688,10 +691,12 @@ window.__ModuleLoader__.load({
 
     function themesFromRegistry(registry) {
       if (!registry || !registry.themes) return []
+      const rev = String(registry.rev || '')
       return Object.entries(registry.themes).map(([id, entry]) => ({
         id,
         kind: entry.kind === 'user' ? 'user' : 'builtin',
         base: entry.base,
+        rev,
         manifest: entry.manifest,
       }))
     }
@@ -1841,6 +1846,7 @@ window.__ModuleLoader__.load({
     }
   },
 })
+
 
 
 

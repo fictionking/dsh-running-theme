@@ -50,7 +50,8 @@
 - 头像：`build-npc-head-video.py` 从 idle/work 视频切头，逐帧去底并**把「工位色 15% 圆底 + 头像」烘焙进每帧正圆**，输出 128px 动图 WebP；`build-npc-heads.py` 改为输出静态 WebP，保留作回退/快速切图工具。
 - 回退：`require.asset` 不存在（测试/预览）或图片 404 时，`Sprite`/`Avatar` 自动退回原来的 SVG 小精灵。
 - 注意：加 `"./assets/*": "./assets/*"` 到 package.json 的 exports 后，**没有重启也能生效**（已在运行中的 App 里验证）；若哪天 404，先看这个导出。
-- 空闲帧最终版：用户在 `out/idle/<tone>.json` 里选了 10 帧（`sel`，24fps 源），用 `scripts/build-npc-idle-selected.py` 重新从视频切这 10 帧，生成 5fps / 10 帧 / 2s 的 128px WebP；头像用 `build-npc-head-selected.py` 同步成 10 帧 5fps。
+- 空闲/干活对齐版：`scripts/build-npc-selected-both.py` 同时读 `out/idle` 与 `out/work` 的 `sel`，把两套帧并集出一个**共享方形裁切框**，idle 和 work 各生成 10 帧 5fps 的 128px WebP；这样同一人物切换状态时尺寸和锚点完全一致。头像仍用固定头框，天然一致。
+- `slots.work` 必须与 `slots.idle` 数值一致（不再统一 +1），否则切换时人物会上跳；客户端 fallback 同步。
 - 干活帧最终版：用户在 `out/work/<tone>.json` 同样选了 10 帧，`build-npc-idle-selected.py <视频> out/work assets/themes/cozy-town work` 与 `build-npc-head-selected.py ... heads-work` 生成 10 帧 5fps 的 work / heads-work；idle 和 work 都是 2 秒循环。
 - 切换规则：状态是 running/preparing/thinking 时用 work 套图，done/failed/空闲用 idle；`apply()` 里 `preloadNpcAssets()` 预载 32 个 URL，切图不闪白。
 - 干活视频 10s，取 2s 窗口（16 帧 @8fps），seam diff 1.2–1.9；循环同样无跳帧。
