@@ -84,7 +84,7 @@ def main():
     source = sys.argv[1]
     theme_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "assets", "themes", "animal-crossing")
     suffix = sys.argv[3] if len(sys.argv) > 3 else "work"
-    out_dir = os.path.join(theme_dir, f"heads-{suffix}")
+    out_dir = os.path.join(theme_dir, "heads" if suffix == "idle" else f"heads-{suffix}")
     os.makedirs(out_dir, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:

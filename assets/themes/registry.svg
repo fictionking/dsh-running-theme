@@ -1,5 +1,5 @@
 {
-  "rev": 1796286022029,
+  "rev": 1796286132988,
   "active": "animal-crossing",
   "themes": {
     "animal-crossing": {
@@ -14,12 +14,12 @@
         "ja": "8人の村人が商店街で働いています。"
       },
       "default": true,
-      "scene": "scene.png",
+      "scene": "scene.webp",
       "aspect": 5.128,
       "assets": {
         "idle": "idle/{tone}.webp",
         "work": "work/{tone}.webp",
-        "head": "heads/{tone}.png",
+        "head": "heads/{tone}.webp",
         "headWork": "heads-work/{tone}.webp"
       },
       "slots": {

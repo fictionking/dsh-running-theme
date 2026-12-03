@@ -296,7 +296,7 @@ test('chips use the packaged circular head when asset resolution is available', 
   const ToolStudio = entry(registrations, (row) => row.options.key === 'tool-call').component
   const html = renderToStaticMarkup(React.createElement(ToolStudio, props(fixture.bash)))
   assert.match(html, /class="dsi-avatar-img"/)
-  assert.match(html, /src="\/plugins\/@local\/dsh-inline-studio\/assets\/themes\/animal-crossing\/heads\/shell\.png"/)
+  assert.match(html, /src="\/plugins\/@local\/dsh-inline-studio\/assets\/themes\/animal-crossing\/heads\/shell\.webp"/)
 })
 
 
@@ -357,7 +357,7 @@ test('live banner paints the town scene without labels', async () => {
     assert.ok(host.querySelector('.dsi-scene'), 'scene replaces the pill row')
     const background = host.querySelector('.dsi-scene-bg')
     assert.ok(background)
-    assert.match(background.getAttribute('src'), /scene\.png$/)
+    assert.match(background.getAttribute('src'), /scene\.webp$/)
     assert.equal(host.querySelectorAll('.dsi-scene-npc').length, 8)
     assert.equal(host.querySelectorAll('.dsi-station').length, 0, 'no labels in the scene')
     assert.equal(host.querySelector('.dsi-station-clock'), null)

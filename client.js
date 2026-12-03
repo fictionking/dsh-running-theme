@@ -353,12 +353,12 @@ window.__ModuleLoader__.load({
     const FALLBACK_MANIFEST = {
       name: { zh: '动物森友会', en: 'Animal Crossing' },
       description: { zh: '8 位村民在小镇商店街上班。', en: 'Eight villagers work along a cozy shop street.' },
-      scene: 'scene.png',
+      scene: 'scene.webp',
       aspect: 5.128,
       assets: {
         idle: 'idle/{tone}.webp',
         work: 'work/{tone}.webp',
-        head: 'heads/{tone}.png',
+        head: 'heads/{tone}.webp',
         headWork: 'heads-work/{tone}.webp',
       },
       slots: {

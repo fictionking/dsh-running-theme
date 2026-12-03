@@ -21,7 +21,7 @@
 | `conversation.composer.dock`（静默宿主） | 把工位 banner portal 进 ChatView 的 `[data-chat-running]` 行 |
 | `assets/themes/<id>/theme.json` | 主题描述：多语言名称/介绍、背景、素材路径、两种状态的位置 |
 | `assets/themes/<id>/idle/` `work/` | 8 个工位的空闲/干活动画（透明 WebP） |
-| `assets/themes/<id>/heads/` `heads-work/` | 列表圆形头像（正圆已烘焙） |
+| `assets/themes/<id>/heads/` `heads-work/` | 列表圆形头像（正圆已烘焙，WebP 动图） |
 | `assets/themes/registry.svg` | 由 Host 扫描生成（内容是 JSON），客户端只读这个 |
 
 ## 状态（2026-12-03）

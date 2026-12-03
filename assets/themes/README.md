@@ -7,10 +7,10 @@ assets/themes/
   registry.svg           # 自动生成（内容是 JSON），不要手改
   <id>/
     theme.json
-    scene.png            # 背景图（已裁掉空白）
+    scene.webp           # 背景图（已裁掉空白；可以是动图）
     idle/<tone>.webp     # 空闲动画（透明、循环）
     work/<tone>.webp     # 干活动画（透明、循环）
-    heads/<tone>.png     # 列表圆形头像（正圆已烘焙）
+    heads/<tone>.webp    # 列表圆形头像（正圆已烘焙；可以是动图）
     heads-work/<tone>.webp
     source-sheet.jpg     # 可选：原始九宫格，方便重切
 ```
@@ -27,12 +27,12 @@ assets/themes/
     "en": "Eight villagers work along a cozy shop street."
   },
   "default": true,
-  "scene": "scene.png",
+  "scene": "scene.webp",
   "aspect": 5.128,
   "assets": {
     "idle": "idle/{tone}.webp",
     "work": "work/{tone}.webp",
-    "head": "heads/{tone}.png",
+    "head": "heads/{tone}.webp",
     "headWork": "heads-work/{tone}.webp"
   },
   "slots": {
@@ -56,7 +56,7 @@ assets/themes/
 
 1. 复制 `assets/themes/animal-crossing` 成 `assets/themes/<新id>`。
 2. 改 `theme.json` 的 `name`、`description`、`slots`（以及 `default: true`）。
-3. 替换 `scene.png`、`idle/`、`work/`、`heads/`、`heads-work/` 里的文件，文件名保持 `<tone>`。
+3. 替换 `scene.webp`、`idle/`、`work/`、`heads/`、`heads-work/` 里的文件，文件名保持 `<tone>`；全部用 WebP，背景和头像也可以放动图。
 4. 跑一次 `npm run themes`（或重启 DSH，Host 启动时会自动重建 `registry.svg`）。
 
 想换回其它主题：把目标主题的 `default` 设为 `true`，其余改成 `false`，再跑 `npm run themes` / 重启。
