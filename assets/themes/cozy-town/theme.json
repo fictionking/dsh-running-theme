@@ -22,84 +22,84 @@
     "idle": {
       "think": {
         "left": 7,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "shell": {
         "left": 19,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "read": {
         "left": 31,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "write": {
         "left": 43,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "search": {
         "left": 55,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "web": {
         "left": 67,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "agent": {
         "left": 79,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "plan": {
         "left": 91,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       }
     },
     "work": {
       "think": {
         "left": 7,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "shell": {
         "left": 19,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "read": {
         "left": 31,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "write": {
         "left": 43,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "search": {
         "left": 55,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "web": {
         "left": 67,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "agent": {
         "left": 79,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       },
       "plan": {
         "left": 91,
-        "bottom": 8,
+        "bottom": 10,
         "height": 40
       }
     }
