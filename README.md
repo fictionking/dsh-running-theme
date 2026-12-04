@@ -16,7 +16,18 @@
 
 ## 安装
 
-在 DSH 的「插件」页，把包名 `@fictionking/dsh-running-theme` 填进安装框，点安装即可；需要 DeepSeek Harness `0.2.2-rc.1` 或更高版本，Web 版和桌面版都能用。
+**npm（推荐）**
+
+- 包名：`@fictionking/dsh-running-theme`
+- npm 地址：<https://www.npmjs.com/package/@fictionking/dsh-running-theme>
+- 在 DSH 的「插件」页，把包名填进安装框，点安装即可。
+
+**GitHub**
+
+- 仓库：<https://github.com/fictionking/dsh-running-theme>
+- 每个版本会把同一份 npm 打包产物 `fictionking-dsh-running-theme-<版本>.tgz` 放到 [Releases](https://github.com/fictionking/dsh-running-theme/releases)，访问不了 npm 时可以用它离线安装。
+
+需要 DeepSeek Harness `0.2.2-rc.1` 或更高版本，Web 版和桌面版都能用。
 
 ## 主题
 

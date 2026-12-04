@@ -2,6 +2,11 @@
 
 版本号以本文件与 `package.json` 的 `version` 为准；发版时打 `vX.Y.Z` tag。
 
+## 0.2.2 — 2026-12-04
+
+- README 增加安装方式：npm 包名与地址、GitHub 仓库与 Release 离线包。
+- 每个版本把 npm 打包产物（`.tgz`）同步上传到 GitHub Release。
+
 ## 0.2.1 — 2026-12-04
 
 - 新增 `npm run deploy`：`npm pack` 后装到 `~/.dsh/plugins/@fictionking/dsh-running-theme` 并把 profile 指过去，插件不再依赖仓库路径。
