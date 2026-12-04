@@ -732,8 +732,9 @@ window.__ModuleLoader__.load({
       catalogRequested = true
       fetchThemeCatalog()
         .then((catalog) => {
-          const themes = [DEFAULT_THEME]
-          for (const theme of catalog.list) if (theme.id !== DEFAULT_THEME.id) themes.push(theme)
+          const themes = []
+          for (const theme of catalog.list) themes.push(theme)
+          if (!themes.some((theme) => theme.id === DEFAULT_THEME.id)) themes.unshift(DEFAULT_THEME)
           let preference = ''
           try {
             preference = localStorage.getItem(THEME_PREF_KEY) || ''
@@ -751,8 +752,9 @@ window.__ModuleLoader__.load({
     async function refreshThemes() {
       const catalog = await fetchThemeCatalog()
       if (!catalog.list.length) return
-      const themes = [DEFAULT_THEME]
-      for (const theme of catalog.list) if (theme.id !== DEFAULT_THEME.id) themes.push(theme)
+      const themes = []
+      for (const theme of catalog.list) themes.push(theme)
+      if (!themes.some((theme) => theme.id === DEFAULT_THEME.id)) themes.unshift(DEFAULT_THEME)
       const current = themeState.active
       const active = themes.find((theme) => theme.id === current.id)
         || themes.find((theme) => theme.id === catalog.active)
