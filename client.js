@@ -53,6 +53,9 @@ window.__ModuleLoader__.load({
       themeClose: '关闭',
       themePick: '选择主题',
       themeDescEmpty: '暂无介绍',
+      themeDelete: '删除',
+      themeDeleteConfirm: '确认删除',
+      themeDeleteFailed: '删除失败',
       'station.think': '思考',
       'station.shell': '命令',
       'station.read': '文件',
@@ -109,6 +112,9 @@ window.__ModuleLoader__.load({
       themeClose: 'Close',
       themePick: 'Choose theme',
       themeDescEmpty: 'No description',
+      themeDelete: 'Delete',
+      themeDeleteConfirm: 'Confirm delete',
+      themeDeleteFailed: 'Delete failed',
       'station.think': 'Thinking',
       'station.shell': 'Shell',
       'station.read': 'Files',
@@ -187,6 +193,7 @@ window.__ModuleLoader__.load({
 .dsi-theme-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dsi-btn{appearance:none;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.3));background:transparent;color:inherit;font:inherit;line-height:1.2;padding:5px 10px;border-radius:8px;cursor:pointer}
 .dsi-btn:hover{border-color:var(--dsw-alias-brand-primary, #4f7cff)}
+.dsi-btn.is-danger{color:var(--dsw-alias-state-error-primary, #d34b4b);border-color:currentColor}
 .dsi-btn.is-primary{border-color:var(--dsw-alias-brand-primary, #4f7cff);color:var(--dsw-alias-brand-primary, #4f7cff)}
 .dsi-btn.is-active{background:var(--dsw-alias-bg-layer-2, rgba(128,128,128,.12));border-color:var(--dsw-alias-brand-primary, #4f7cff)}
 .dsi-btn:disabled{opacity:.5;cursor:default}
@@ -1678,11 +1685,15 @@ window.__ModuleLoader__.load({
       }, [])
       const [editing, setEditing] = useState(null)
       const [preparing, setPreparing] = useState(false)
+      const [pendingDelete, setPendingDelete] = useState('')
+      const [deleteError, setDeleteError] = useState('')
 
       const close = () => {
         setMode('home')
         setEditing(null)
         setPreparing(false)
+        setPendingDelete('')
+        setDeleteError('')
       }
       const beginEdit = async (theme) => {
         setPreparing(true)
@@ -1721,6 +1732,33 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const deleteTheme = async (id) => {
+        try {
+          const response = await fetch('/inline-studio/delete', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id }),
+          })
+          if (!response.ok) throw new Error('delete failed')
+          const data = await response.json()
+          const themes = themesFromRegistry(data.registry)
+          if (!themes.some((theme) => theme.id === DEFAULT_THEME.id)) themes.push(DEFAULT_THEME)
+          const active = themes.find((theme) => theme.id === themeState.active.id)
+            || themes.find((theme) => theme.id === data.registry.active)
+            || DEFAULT_THEME
+          try {
+            localStorage.setItem(THEME_PREF_KEY, active.id)
+          } catch {
+            /* private mode */
+          }
+          setThemeState({ themes, active, ready: true })
+          setPendingDelete('')
+          setDeleteError('')
+        } catch {
+          setDeleteError(tr('themeDeleteFailed'))
+        }
+      }
+
       if (view === 'summary') {
         return h('span', { className: 'dsi-theme-summary' }, tr('themeCurrent') + ': ' + themeDisplayName(state.active))
       }
@@ -1756,6 +1794,7 @@ window.__ModuleLoader__.load({
 
       const picker = mode === 'pick'
         ? h(ThemeWindow, { title: tr('themePick'), tr, onClose: close },
+          deleteError ? h('div', { className: 'dsi-theme-error' }, deleteError) : null,
           h('div', { className: 'dsi-theme-list' },
             state.themes.map((theme) => h('div', {
               key: theme.id,
@@ -1782,6 +1821,19 @@ window.__ModuleLoader__.load({
                     className: 'dsi-btn',
                     onClick: () => beginEdit(theme),
                   }, theme.kind === 'user' ? tr('themeEdit') : tr('themeCopyEdit')),
+                  theme.kind === 'user'
+                    ? h('button', {
+                      type: 'button',
+                      className: 'dsi-btn is-danger',
+                      onClick: () => {
+                        if (pendingDelete === theme.id) deleteTheme(theme.id)
+                        else {
+                          setPendingDelete(theme.id)
+                          setDeleteError('')
+                        }
+                      },
+                    }, pendingDelete === theme.id ? tr('themeDeleteConfirm') : tr('themeDelete'))
+                    : null,
                 ),
               ),
               h('p', { className: 'dsi-theme-row-desc' },

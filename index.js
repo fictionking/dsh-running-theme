@@ -164,6 +164,36 @@ async function copyTheme(request, response) {
   json(response, 200, { id, registry: registry() })
 }
 
+async function deleteTheme(request, response) {
+  if (!sameOrigin(request)) {
+    json(response, 403, { error: 'origin rejected' })
+    return
+  }
+  let payload
+  try {
+    payload = JSON.parse((await readBody(request)).toString('utf8'))
+  } catch {
+    json(response, 400, { error: 'invalid payload' })
+    return
+  }
+  if (payload === null || typeof payload !== 'object' || !safeId(payload.id)) {
+    json(response, 400, { error: 'invalid id' })
+    return
+  }
+  const target = join(USER_THEMES, payload.id)
+  if (!existsSync(join(target, 'theme.json'))) {
+    json(response, 404, { error: 'theme not found' })
+    return
+  }
+  try {
+    rmSync(target, { recursive: true, force: true })
+  } catch (error) {
+    json(response, 500, { error: error.message })
+    return
+  }
+  json(response, 200, { registry: registry() })
+}
+
 async function saveTheme(request, response) {
   if (!sameOrigin(request)) {
     json(response, 403, { error: 'origin rejected' })
@@ -259,6 +289,10 @@ async function handle(request, response) {
   }
   if (request.method === 'POST' && pathname === '/inline-studio/copy') {
     await copyTheme(request, response)
+    return
+  }
+  if (request.method === 'POST' && pathname === '/inline-studio/delete') {
+    await deleteTheme(request, response)
     return
   }
   if (request.method === 'GET' && pathname.startsWith('/inline-studio/themes/')) {
