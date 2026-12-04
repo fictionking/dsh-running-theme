@@ -33,7 +33,7 @@
     "content": [
       {
         "type": "text",
-        "text": "<path>/Users/wjn/code/dsh-inline-studio/client.js</path>\n<type>file</type>\n<content>\n1: window.__ModuleLoader__.load({\n2:   id: '@local/dsh-inline-studio',\n3:   factory(require) {\n4:     const React = require('react')\n5:     const h = React.createElement\n6:     const useState = React.useState\n7: \n8:     const NS = 'dshInlineStudio'\n9: \n10:     const zh = {\n11:       tool: '工具调用',\n12:       preparing: '准备中',\n13:       running: '执行中',\n14:       done: '已完成',\n15:       failed: '失败',\n16:       params: '参数',\n17:       result: '结果',\n18:       inspect: '查看调用详情',\n19:       openFile: '打开文件',\n20:       n"
+        "text": "<path>/Users/wjn/code/dsh-inline-studio/client.js</path>\n<type>file</type>\n<content>\n1: window.__ModuleLoader__.load({\n2:   id: '@fictionking/dsh-running-theme',\n3:   factory(require) {\n4:     const React = require('react')\n5:     const h = React.createElement\n6:     const useState = React.useState\n7: \n8:     const NS = 'dshInlineStudio'\n9: \n10:     const zh = {\n11:       tool: '工具调用',\n12:       preparing: '准备中',\n13:       running: '执行中',\n14:       done: '已完成',\n15:       failed: '失败',\n16:       params: '参数',\n17:       result: '结果',\n18:       inspect: '查看调用详情',\n19:       openFile: '打开文件',\n20:       n"
       }
     ],
     "isError": false,
