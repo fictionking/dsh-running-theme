@@ -20,7 +20,7 @@ export function buildThemeRegistry(pluginRoot = DEFAULT_ROOT) {
     try {
       themes[entry.name] = JSON.parse(readFileSync(file, 'utf8'))
     } catch (error) {
-      console.warn(`[dsh-inline-studio] skip theme "${entry.name}": ${error.message}`)
+      console.warn(`[dsh-running-theme] skip theme "${entry.name}": ${error.message}`)
     }
   }
   const ids = Object.keys(themes).sort()

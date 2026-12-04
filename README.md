@@ -1,4 +1,4 @@
-# dsh-inline-studio
+# @fictionking/dsh-running-theme
 
 把 DSH 对话记录里的**过程行**（工具调用 / 思考）就地换成**一排小动画**的纯客户端插件。
 不写宿主持久化快照，不产生 `.dsh-studio/` 目录。
@@ -28,7 +28,7 @@
 
 ## 状态（2026-12-03）
 
-- 已安装为 `@local/dsh-inline-studio@0.1.0`，Host 侧 `application: applied`
+- 已安装为 `@fictionking/dsh-running-theme@0.1.0`，Host 侧 `application: applied`
 - 运行中的 GUI **已确认**加载本模块：线上 `tool-call` 占用为 -10，且改源码后 HMR 热替换生效
 - `tool.call.toolview` **不能**再由影子条目声明（ui-tool 已声明，重复声明会激活失败），所以展开卡是插件自绘，不是原生工具卡
 - 折叠的过程组只显示 Chat 原生摘要；展开后才看到 chip（`standard` 转录视图的预期行为）

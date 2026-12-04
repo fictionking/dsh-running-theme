@@ -25,7 +25,7 @@ export function apply(ctx) {
   try {
     buildThemeRegistry()
   } catch (error) {
-    console.warn(`[dsh-inline-studio] theme registry: ${error.message}`)
+    console.warn(`[dsh-running-theme] theme registry: ${error.message}`)
   }
   ctx.inject(['webServer'], (scope) => {
     scope.effect(() => scope.webServer.register({
@@ -51,7 +51,7 @@ function readManifests(dir, kind, baseOf) {
         manifest: JSON.parse(readFileSync(file, 'utf8')),
       }
     } catch (error) {
-      console.warn(`[dsh-inline-studio] skip theme "${entry.name}": ${error.message}`)
+      console.warn(`[dsh-running-theme] skip theme "${entry.name}": ${error.message}`)
     }
   }
   return themes

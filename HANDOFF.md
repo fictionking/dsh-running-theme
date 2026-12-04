@@ -1,10 +1,10 @@
-# 交接说明 · dsh-inline-studio
+# 交接说明 · @fictionking/dsh-running-theme（仓库目录 dsh-inline-studio）
 
 > 写给下一个会话（尤其是创造模式）接手用。当前会话没有失败，只是把“已验证 / 未验证 / 为什么这样实现”固定下来，避免从头摸索。
 
 - 仓库：`/Users/wjn/code/dsh-inline-studio`
 - 运行环境：DSH Desktop `0.2.2-rc.5`，profile `desktop`
-- 插件包：`@local/dsh-inline-studio@0.1.0`
+- 插件包：`@fictionking/dsh-running-theme@0.1.0`
 - 插件状态：已安装，`plugin_manager` 返回 `application: applied`，`warnings: []`
 
 ## 一句话
@@ -87,7 +87,7 @@
 
 ## 主题管理界面（2026-12-03 追加）
 
-- 注册在 `plugins.bundle.config`（key `@local/dsh-inline-studio`，即 bundle 包名），`view:'page'` 渲染完整界面，`view:'summary'` 只显示当前主题名。
+- 注册在 `plugins.bundle.config`（key `@fictionking/dsh-running-theme`，即 bundle 包名），`view:'page'` 渲染完整界面，`view:'summary'` 只显示当前主题名。
 - 首页：当前主题预览（背景 + 8 个 idle 图）、更换主题 / 新建主题。
 - 更换：列出 `themeState.themes`（内置 registry + 本地），点卡片即 `setActiveTheme`，写 `localStorage['dsh-inline-studio:theme']`，聊天区通过 `useTheme()` 立即重绘。
 - 新建/编辑都在独立浮层窗口里：选择主题是单列大预览、自动轮播演示（`useThemeDemo` 每 900ms 切换一个工位：idle → work）；编辑器里点「演示」才播放草稿效果。
@@ -185,7 +185,7 @@ ctx.slots.inject('conversation.chat.reasoning.body', () => ctx.slots.register({
 
 ```bash
 # 通过 plugin_manager
-plugin_manager remove_bundle target=@local/dsh-inline-studio
+plugin_manager remove_bundle target=@fictionking/dsh-running-theme
 # 或界面：插件 → 已安装 → 卸载
 ```
 
@@ -194,7 +194,7 @@ plugin_manager remove_bundle target=@local/dsh-inline-studio
 ## 关键位置
 
 - 安装日志：`~/.dsh/profiles/desktop/.plugin-manager/logs/operation-CC1P2E/pnpm.log`
-- profile 软链：`~/.dsh/profiles/desktop/node_modules/@local/dsh-inline-studio`
+- profile 软链：`~/.dsh/profiles/desktop/node_modules/@fictionking/dsh-running-theme`
 - 会话转写：`~/.dsh/sessions/--Users-wjn-code-dsh-inline-studio--/<session>/session.v4.jsonl.zstd`（`zstd -dc` 解压）
 - 测试：`npm test`；预览：`npm run preview` → `assets/preview.html`
 

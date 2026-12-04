@@ -1,9 +1,9 @@
 {
-  "name": "@local/dsh-inline-studio",
+  "name": "@fictionking/dsh-running-theme",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Inline sprite studio for DSH chat tool and reasoning rows",
+  "description": "Theme the DSH chat running row and process rows with a town scene and NPC avatars",
   "scripts": {
     "test": "node --test --test-force-exit test/*.test.mjs",
     "preview": "node scripts/preview.mjs",

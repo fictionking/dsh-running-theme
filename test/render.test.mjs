@@ -53,7 +53,7 @@ async function loadBundle(options = {}) {
   globalThis.window = holder
   await import(pathToFileURL(bundlePath).href + `?test=${++loadSeq}`)
   assert.equal(typeof definition, 'object', 'bundle registered itself')
-  assert.equal(definition.id, '@local/dsh-inline-studio')
+  assert.equal(definition.id, '@fictionking/dsh-running-theme')
   const req = (id) => require(id)
   if (options.assets === true) {
     req.asset = (reference) => '/plugins/' + reference.replace(/^plugins\//, '')
@@ -307,7 +307,7 @@ test('chips use the packaged circular head when asset resolution is available', 
   const ToolStudio = entry(registrations, (row) => row.options.key === 'tool-call').component
   const html = renderToStaticMarkup(React.createElement(ToolStudio, props(fixture.bash)))
   assert.match(html, /class="dsi-avatar-img"/)
-  assert.match(html, /src="\/plugins\/@local\/dsh-inline-studio\/assets\/themes\/cozy-town\/heads\/shell\.png"/)
+  assert.match(html, /src="\/plugins\/@fictionking\/dsh-running-theme\/assets\/themes\/cozy-town\/heads\/shell\.png"/)
 })
 
 
@@ -387,7 +387,7 @@ test('live banner paints the town scene without labels', async () => {
 test('theme studio renders on the bundle config slot', async () => {
   const registrations = await loadBundle({ assets: true })
   const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
-  assert.equal(entry(registrations, (row) => row.options.name === 'plugins.bundle.config').options.key, '@local/dsh-inline-studio')
+  assert.equal(entry(registrations, (row) => row.options.name === 'plugins.bundle.config').options.key, '@fictionking/dsh-running-theme')
   const page = renderToStaticMarkup(React.createElement(Studio, { view: 'page', t }))
   assert.match(page, /当前主题/)
   assert.match(page, /选择主题/)

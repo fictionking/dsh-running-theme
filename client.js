@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-inline-studio',
+  id: '@fictionking/dsh-running-theme',
   factory(require) {
     const React = require('react')
     const ReactDom = require('react-dom')
@@ -463,7 +463,7 @@ window.__ModuleLoader__.load({
     function assetUrl(relative) {
       try {
         return typeof require.asset === 'function'
-          ? require.asset('plugins/@local/dsh-inline-studio/assets/' + relative)
+          ? require.asset('plugins/@fictionking/dsh-running-theme/assets/' + relative)
           : ''
       } catch {
         return ''
@@ -514,7 +514,7 @@ window.__ModuleLoader__.load({
       manifest: FALLBACK_MANIFEST,
     }
 
-    const THEME_PREF_KEY = 'dsh-inline-studio:theme'
+    const THEME_PREF_KEY = 'dsh-running-theme:theme'
 
     const themeListeners = new Set()
     let themeState = { themes: [DEFAULT_THEME], active: DEFAULT_THEME, ready: false }
@@ -1940,9 +1940,9 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         preloadTheme(getTheme())
         loadThemes()
-        ctx.effect(() => decorateThinkRows(), 'dsh-inline-studio: think avatars')
-        ctx.effect(() => decorateProcessIcons(), 'dsh-inline-studio: process avatars')
-        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-inline-studio: dictionaries')
+        ctx.effect(() => decorateThinkRows(), 'dsh-running-theme: think avatars')
+        ctx.effect(() => decorateProcessIcons(), 'dsh-running-theme: process avatars')
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-running-theme: dictionaries')
         // Shadow the whole tool-call subtree: ui-tool registers this key at 0 and
         // SlotCore lets the lower priority win.
         ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({
@@ -1965,7 +1965,7 @@ window.__ModuleLoader__.load({
         // the workstation banner into `[data-chat-running]`.
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
           name: 'plugins.bundle.config',
-          key: '@local/dsh-inline-studio',
+          key: '@fictionking/dsh-running-theme',
           locale: NS,
         }, ThemeStudio))
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({

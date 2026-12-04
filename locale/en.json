@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Inline studio",
-    "description": "Replaces chat tool rows with a row of clickable sprite animations. Each sprite opens the call's arguments, output, duration, inspect action, and file target; expanded reasoning shows the original thought chain. All data is read from the client chat node store; the Host stores nothing."
+    "title": "Running Theme",
+    "description": "Replaces the chat running row with a town scene and eight NPCs, and swaps tool rows, reasoning rows and process icons for station avatars. Themes (scene, animation, avatars, positions) are previewed, switched, created and deleted on the plugin page."
   }
 }
