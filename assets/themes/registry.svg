@@ -1,5 +1,5 @@
 {
-  "rev": 1796345777598,
+  "rev": 1796347515570,
   "active": "cozy-town",
   "themes": {
     "cozy-town": {
@@ -19,8 +19,8 @@
       "assets": {
         "idle": "idle/{tone}.webp",
         "work": "work/{tone}.webp",
-        "head": "heads/{tone}.webp",
-        "headWork": "heads-work/{tone}.webp"
+        "head": "heads/{tone}.png",
+        "headWork": "heads/{tone}.png"
       },
       "slots": {
         "idle": {

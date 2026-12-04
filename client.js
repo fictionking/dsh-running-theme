@@ -478,8 +478,8 @@ window.__ModuleLoader__.load({
       assets: {
         idle: 'idle/{tone}.webp',
         work: 'work/{tone}.webp',
-        head: 'heads/{tone}.webp',
-        headWork: 'heads-work/{tone}.webp',
+        head: 'heads/{tone}.png',
+        headWork: 'heads/{tone}.png',
       },
       slots: {
         idle: {
