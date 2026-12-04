@@ -1734,7 +1734,10 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'dsi-btn is-primary',
-            onClick: () => setMode('pick'),
+            onClick: () => {
+              refreshThemes().catch(() => {})
+              setMode('pick')
+            },
           }, tr('themePick')),
           h('button', {
             type: 'button',
