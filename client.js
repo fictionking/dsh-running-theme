@@ -237,6 +237,8 @@ window.__ModuleLoader__.load({
 .dsi-scene-npc[data-active='true']{transform:translateX(-50%)}
 .dsi-scene-img{height:100%;width:auto;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .dsi-think-avatar{width:16px;height:16px;border-radius:50%;display:block;flex:none}
+.dsi-process-avatar{width:100%;height:100%;border-radius:50%;display:block;object-fit:contain}
+[data-dsi-native-process]{display:none!important}
 [data-dsi-native-think]{display:none!important}
 .dsi-running-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 0;min-height:58px;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px}
 .dsi-station{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 3px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.28));border-radius:12px;opacity:.55;transition:opacity .18s ease,border-color .18s ease,background .18s ease}
@@ -545,6 +547,7 @@ window.__ModuleLoader__.load({
     function emitTheme() {
       for (const listener of themeListeners) listener()
       if (thinkPainter !== null) thinkPainter()
+      if (processPainter !== null) processPainter()
     }
 
     function setThemeState(next) {
@@ -1123,6 +1126,74 @@ window.__ModuleLoader__.load({
         })
       }
       return h(SpriteFallback, { tone, size: 44 })
+    }
+
+    const PROCESS_TONES = {
+      thinking: 'think',
+      read: 'read',
+      readImage: 'read',
+      write: 'write',
+      edit: 'write',
+      search: 'search',
+      commands: 'shell',
+      code: 'shell',
+      webSearch: 'web',
+      webFetch: 'web',
+      subagents: 'agent',
+      plan: 'plan',
+      questions: 'plan',
+      tools: 'plan',
+    }
+
+    /** Replace the collapsed process-group activity icon with the matching avatar. */
+    function decorateProcessIcons() {
+      if (typeof document === 'undefined' || !themeImage(getTheme(), 'head', 'think')) return undefined
+      let frame = 0
+      const paint = () => {
+        frame = 0
+        for (const header of document.querySelectorAll('[data-process-activity]')) {
+          const icon = header.querySelector('[data-step-process-icon]')
+          if (icon === null) continue
+          const tone = PROCESS_TONES[header.getAttribute('data-process-activity') || 'thinking'] || 'think'
+          const url = themeImage(getTheme(), 'head', tone)
+          if (!url) continue
+          const svg = icon.querySelector('svg')
+          if (svg !== null && !svg.hasAttribute('data-dsi-native-process')) {
+            svg.setAttribute('data-dsi-native-process', '')
+          }
+          let avatar = icon.querySelector('.dsi-process-avatar')
+          if (avatar === null) {
+            avatar = document.createElement('img')
+            avatar.className = 'dsi-process-avatar'
+            avatar.alt = ''
+            avatar.draggable = false
+            icon.insertBefore(avatar, icon.firstChild)
+          }
+          if (avatar.getAttribute('src') !== url) avatar.setAttribute('src', url)
+        }
+      }
+      const schedule = () => {
+        if (frame !== 0) return
+        frame = typeof requestAnimationFrame === 'function'
+          ? requestAnimationFrame(paint)
+          : setTimeout(paint, 16)
+      }
+      paint()
+      processPainter = paint
+      const observer = new MutationObserver(schedule)
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-process-activity'],
+      })
+      return () => {
+        if (processPainter === paint) processPainter = null
+        observer.disconnect()
+        if (frame === 0) return
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
+        else clearTimeout(frame)
+      }
     }
 
     /** Decorate the shipped reasoning rows (assistant-step) with the think avatar. */
@@ -1870,6 +1941,7 @@ window.__ModuleLoader__.load({
         preloadTheme(getTheme())
         loadThemes()
         ctx.effect(() => decorateThinkRows(), 'dsh-inline-studio: think avatars')
+        ctx.effect(() => decorateProcessIcons(), 'dsh-inline-studio: process avatars')
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-inline-studio: dictionaries')
         // Shadow the whole tool-call subtree: ui-tool registers this key at 0 and
         // SlotCore lets the lower priority win.

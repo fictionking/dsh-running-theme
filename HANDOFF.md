@@ -72,6 +72,11 @@
 - 做法：`decorateThinkRows()` 用 MutationObserver 扫 `[data-variant="think"]`，把 leading 里的原生 sparkle SVG 标记隐藏，插入 16×16 的 `think-head.png` 正圆头像，和工具行头像统一；原生 leading 就是 16×16，不再改行高。Observer 会在 React 重渲染后补回。
 - 只影响视觉，点击展开、正文插槽、交互都保持原生。
 
+## 过程组图标（2026-12-04 追加）
+
+- 折叠/展开的过程组标题（`[data-process-activity]`）里，原生 activity 图标被 `decorateProcessIcons()` 替换成当前工位的静态头像：按 `data-process-activity` 映射到 think/read/write/search/shell/web/agent/plan，16px 圆形，随活动变化实时更新。
+- 和“思考行”一样是 DOM 装饰（该标题没有插槽），MutationObserver 监听 childList 与 `data-process-activity` 属性。
+
 ## 主题化（2026-12-03 追加）
 
 - 目录：`assets/themes/<id>/` 下放 `theme.json`、`scene.webp`、`idle/`、`work/`、`heads/`、`heads-work/`（PNG / WebP 均可，动画可选；`.webp` 缺失会在 `<img>` onError 时自动试 `.png`，反之亦然）。`theme.json` 描述多语言名称/介绍、`default`、背景文件与宽高比、素材路径模板 `{tone}`、以及 `slots.idle` / `slots.work` 里 8 个工位的 `left/bottom/height` 百分比。
