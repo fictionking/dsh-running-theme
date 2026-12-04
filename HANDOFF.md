@@ -183,12 +183,12 @@ ctx.slots.inject('conversation.chat.reasoning.body', () => ctx.slots.register({
 - Slots inspector 里所有 `dsh.client` 包的 registrant 都显示为 `WC`（Client 模块运行时的共享 fiber 名），**不能**靠 registrant 区分插件；要看优先级/组件行为。
 - 文件权限当前是 `600`（write 工具创建），如需分享可 `chmod 644`。
 
-## 部署（profile 里是 link，不是拷贝）
+## 部署（tarball → 稳定目录）
 
-- profile 的依赖是 `link:/Users/wjn/code/dsh-running-theme`，三处要一致：`~/.dsh/profiles/desktop/package.json` 的依赖、`pnpm-lock.yaml` 的 `specifier`/`version`、`node_modules/@fictionking/dsh-running-theme` 软链。
-- **仓库改名或移动后**：进程里已加载的 Host 半侧还在跑，但它的 `ROOT` 仍指向旧路径，于是 `/inline-studio/registry` 返回空 `themes`、主题素材 404（表现就是图片全没了），插件列表里这个 bundle 变成 `availability: missing`。
-- 恢复顺序：改上面三处路径 → `plugin_manager set_bundle enabled=false` 再 `enabled=true`（重载会重算 `ROOT`，无需重启 DSH）→ 浏览器刷新。只改路径不重载的话，要重启 DSH 才生效。
-- 版本号：`package.json` 的 `version` 是唯一来源，插件列表直接读它（`link:` 安装也能读到）；发版写 `CHANGELOG.md` 并打 `vX.Y.Z` tag。
+- `npm run deploy`：`npm pack` 出版本化 tarball → 解压覆盖到 `~/.dsh/plugins/@fictionking/dsh-running-theme` → profile（默认 `desktop`，`--profile` 可换）的 `package.json` 依赖、`node_modules` 软链、`pnpm-lock.yaml` 三处指到这个目录。
+- 运行时不读仓库路径：仓库改名、移动、删掉都不影响插件；以后改代码跑一次 deploy 即可。宿主半侧由 HMR 自动重载（已实测：改文件后 `/inline-studio/registry` 的 `rev` 变化），客户端刷新浏览器。
+- 历史：2026-12-04 之前 profile 是 `link:` 到开发目录，仓库改名后插件“半死”——Host 的 `ROOT` 还是旧路径，`/inline-studio/registry` 返回空、素材 404、插件列表里 bundle 变 `availability: missing`。现已迁移到上面的稳定目录。
+- 版本号与发版顺序见 `AGENTS.md`：`package.json` 是唯一来源，`CHANGELOG.md` 与 tag 同步，npm 发布后 push。
 
 ## 回滚
 
@@ -203,7 +203,7 @@ plugin_manager remove_bundle target=@fictionking/dsh-running-theme
 ## 关键位置
 
 - 安装日志：`~/.dsh/profiles/desktop/.plugin-manager/logs/operation-CC1P2E/pnpm.log`
-- profile 软链：`~/.dsh/profiles/desktop/node_modules/@fictionking/dsh-running-theme` → 仓库目录（改名后要重指，见「部署」）
+- profile 软链：`~/.dsh/profiles/desktop/node_modules/@fictionking/dsh-running-theme` → `~/.dsh/plugins/@fictionking/dsh-running-theme`（deploy 产物，不是仓库）
 - 会话转写：`~/.dsh/sessions/--Users-wjn-code-dsh-inline-studio--/<session>/session.v4.jsonl.zstd`（`zstd -dc` 解压）
 - 测试：`npm test`；预览：`npm run preview` → `assets/preview.html`
 
