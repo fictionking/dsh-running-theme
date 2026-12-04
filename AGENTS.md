@@ -10,7 +10,7 @@
   - 新增功能、换主题素材、改交互外观 → **minor**（`0.2.x` → `0.3.0`）
   - 插件契约变更（槽位、配置项、主题 `theme.json` 格式不兼容）→ 1.0 之前仍走 **minor**，但必须在 CHANGELOG 里写明 breaking；1.0 之后走 major。
 - **已发布的版本号不可复用**：内容有变化就发新版本，不要改已 push 的 tag，也不要覆盖 npm 上已有的版本。
-- tag 统一 `vX.Y.Z`，且必须指向产生该版本的提交。
+- tag 统一 `vX.Y.Z`，用 **annotated tag**（`git tag -a`，轻量 tag 不会被 `git push --follow-tags` 推上去），且必须指向产生该版本的提交。
 
 ## 发布流程（按顺序，不许跳步）
 
@@ -19,7 +19,7 @@ npm test                                   # 1. 必须全绿
 # 2. 在 CHANGELOG.md 顶部加新版本一节，写清新增/修改/修复
 npm version patch --no-git-tag-version     # 3. 或 minor，同步 package.json
 git commit -am "chore(release): X.Y.Z"     # 4. 提交版本号 + CHANGELOG
-git tag vX.Y.Z                             # 5. 打 tag
+git tag -a vX.Y.Z -m "X.Y.Z"              # 5. 打 annotated tag（轻量 tag 不会被 --follow-tags 推上去）
 npm run deploy                             # 6. 装进本机 DSH（宿主侧 HMR 重载，浏览器刷新客户端）
 npm publish --access public                # 7. 发布到 npm
 git push --follow-tags                     # 8. 推代码和 tag
