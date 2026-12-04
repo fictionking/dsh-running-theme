@@ -1,0 +1,162 @@
+# 开发与实现
+
+面向 agent 的实现说明：改代码前先读对应小节。**发版、部署、提交的规则在 [`../AGENTS.md`](../AGENTS.md)，不在这里。**
+
+## 结构与数据流
+
+- 对话数据全部来自客户端 Chat Node Store（`useChat`）；宿主半侧（`index.js`）只做主题注册表和主题文件读写，**不落对话快照**。
+- 运行环境：DSH Desktop `0.2.2-rc.5`，profile `desktop`。没有构建步骤，`client.js` 直接由 DSH 当模块加载。
+
+| 路径 | 作用 |
+|---|---|
+| `package.json` | bundle manifest：`dsh.bundle.patch`、`dsh.client`、`exports`、`files`、`scripts` |
+| `cordis.patch.yml` | 往 profile 插入 `dsh-running-theme` 这一行 |
+| `index.js` | Host 半边：apply 时重建注册表，注册 `/inline-studio` 前缀路由（registry / 保存 / 复制 / 删除 / 素材） |
+| `theme-registry.js` | 扫描「包内 `assets/themes/*`」+「`~/.dsh/inline-studio/themes/*`」生成注册表，Host 与脚本共用 |
+| `client.js` | 全部 UI、插槽注册与 DOM 装饰（约 2000 行，单文件） |
+| `locale/{zh,en}.json` | 插件管理页的标题与描述 |
+| `icon.svg` / `assets/icon-180.png` | 插件图标 / 市场卡片位图 |
+| `test/render.test.mjs` | 11 条 DOM/SSR 断言 |
+| `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
+| `scripts/deploy.mjs` | `npm pack` → 装到 `~/.dsh/plugins/...` → 重指 profile |
+| `scripts/preview.mjs` | 生成 `assets/preview*.html`（可用无头 Chrome 截图） |
+| `scripts/build-preview-webp.py` | 合成 README 的演示动画 |
+| `scripts/build-npc-*.py` | 从九宫格视频/静图切 NPC 素材（idle、work、头像） |
+
+## 插槽注册
+
+`client.js` 末尾的 `apply()` 读 `ctx.slots`：
+
+```js
+// 影子替换整个工具调用树：同 key、更低 priority，数字小的赢（ui-tool 默认 0）
+ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({
+  name: 'conversation.chat.node', key: 'tool-call', priority: -10, locale: NS,
+}, ToolStudio))
+
+// 思考正文：官方 100、CoT 翻译插件 0，这里 50 只压官方，不压翻译
+ctx.slots.inject('conversation.chat.reasoning.body', () => ctx.slots.register({
+  name: 'conversation.chat.reasoning.body', priority: 50, locale: NS,
+}, ReasoningStudio))
+
+// 插件详情页：view=page 完整界面，view=summary 只显示主题名
+ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+  name: 'plugins.bundle.config', key: '@fictionking/dsh-running-theme', locale: NS,
+}, ThemeStudio))
+
+// 静默宿主：只借它把运行行 banner portal 进 ChatView
+ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+  name: 'conversation.composer.dock', id: 'dsh-inline-studio-running', locale: NS,
+}, RunningBanner))
+```
+
+`priority` 是 shadowing rank，lower wins；依据是 DSH 的 `docs/subsystems/slots.md`。
+
+## 运行行 banner
+
+- 目标行是 ChatView 底部的 `RunningStatus`（`[data-chat-running]`，文案“正在深度求索中，用时 …”），**没有槽位**。
+- 做法：`conversation.composer.dock` 的静默条目读当前 turn 的 tool-call 节点，`createPortal` 到 `[data-chat-running]`；宿主加 `data-dsi-running`，原生子节点用 CSS 隐藏；turn 结束节点消失时 portal 自动卸载。
+- 这是 **DOM 契约**（`data-chat-running`），不是 slot 契约。DSH 改这段渲染要回来改 `useRunningHost()`。
+- 8 个工位常驻，按节点映射：`message.stepProcess.thinking` → think；`bash/pwsh/terminal/run_code` → shell；`read/read_image` → read；`write/edit` → write；`grep/glob/inspect` → search；`web_search/web_fetch` → web；`subagent/*` → agent；`todo/goal/plan` → plan；其余 → `工具`。没有工具在跑时 think 值班。
+- 场景存在时用 `RunningScene`（背景 `<img>` + 8 个 NPC）；没有场景才回退到旧的工位胶囊行（带标签/计数/计时）。
+
+## 过程行
+
+### 工具调用行
+
+- 影子替换整棵树，所以展开卡是**自绘**：工具名、状态、参数 JSON、结果文本、耗时、`查看调用详情`、`打开文件`。
+- 为什么不用原生卡：`tool.call.toolview` 已由 ui-tool 的 `tool-call` 条目通过 `children` 声明；SlotCore 对已被 live declaration 占用的子槽会抛 `slot "..." is already declared`，影子条目又不会被释放，所以声明不了。要还原原生卡只有两条路：给每个 wire tool name 各注册一次 `tool.call.toolview`（风格不统一），或等 ui-tool 让出声明权。
+- 数据只读 `node.data.root`；参数用 `argsRaw`，不碰 `args` 的 lazy reader。`tool-result` 的 `call` 可能为 `null`，`name`/`argsRaw` 已做空值兜底。
+- `tool-result.content` 的块用的是 `type: 'text' | 'image'`（不是 `kind`）；按 `type` 取文本，图片显示 `[image]`。
+- 锚点：每个调用保留 `data-chat-anchor-key="call:<id>"` / `data-chat-call-id`；详情卡**不重复** anchor，避免同一锚点出现两次。
+- 行内最多渲染 40 个调用；参数/结果各截断 4000/6000 字符；详情高度上限 200/340px。
+- 行首头像 16px，详情头 44px；chip 文案 `工具名 · 摘要`，末尾 5px 状态点（完成绿、失败红、进行中闪烁），失败时额外显示 `error.name · error.code`。
+
+### 思考行与过程组图标
+
+- 列表里的“思考”行不是 tool-call 节点，而是 shipped `assistant-step` 里的 `ReasoningRow`（`data-variant="think"`），没有槽位可替换。
+- `decorateThinkRows()` 用 MutationObserver 把 leading 里的原生 sparkle 隐藏，插入 16×16 的工位头像；原生 leading 也是 16×16，不改变行高。
+- 折叠/展开的过程组标题（`[data-process-activity]`）由 `decorateProcessIcons()` 换成当前工位的 16px 圆形头像，按活动实时更新（监听 childList 与属性）。
+- 两者都只做视觉，点击展开、正文插槽、交互全部保持原生。
+
+## 主题系统
+
+- 目录：`assets/themes/<id>/` = `theme.json` + `scene.webp` + `idle/` `work/` `heads/` `heads-work/`。素材 PNG / WebP 都行，动画可选；`.webp` 缺失时 `<img>` onError 自动回退 `.png`，反之亦然。
+- `theme.json`：多语言 `name`/`description`、`default`、`scene`、`aspect`、`assets`（`{tone}` 模板）、`slots.idle` / `slots.work`（8 个工位的 `left` 中心 / `bottom` 脚底 / `height`，都是百分比）。
+- Host 路由（`/inline-studio` 前缀）：
+  - `GET /registry` 合并包内主题与用户主题，返回 `{ rev, active, themes }`
+  - `POST /themes` 保存界面里新建/编辑的主题（Origin 校验 + 64MB 上限 + 临时目录原子替换）
+  - `POST /copy` 复制内置主题成可编辑副本；`POST /delete` 删除用户主题
+  - `GET /themes/<id>/<path>` 提供用户主题素材
+- 内置主题素材走 `require.asset('plugins/@fictionking/dsh-running-theme/assets/...')`；用户主题走上面的 GET 路由。
+- 客户端 `useTheme()` 读主题：`themeImage()` 拼素材、`themeScene()` 拼背景、`themeSlot()` 决定 idle/work 位置、`themeLabel()` 按 `navigator.language` 取名。
+- 切换主题 = 写 `localStorage['dsh-running-theme:theme']` + `setThemeState`，聊天区立即重绘；切主题后 `preloadTheme()` 预载 32 个素材 URL 防闪白。
+- `assets/themes/registry.svg` 只是离线/调试兜底，由 `npm run themes` 或 Host apply 时重写；**不要手改**，运行时客户端读 Host 路由。
+
+## 主题界面
+
+- 首页：当前主题预览 + 更换 / 新建；更换列表里点卡片即启用；打开页面时 `refreshThemes()` 重拉一次 registry。
+- 新建/编辑在浮层里：选择主题是单列大预览；演示 `useThemeDemo` 每 4000ms 切一个工位（idle → work，正好播完 2 轮 2 秒动画），编辑器里点「演示」才播草稿。
+- 保存：客户端把图片统一转 WebP（动图原样保留）后 base64 上传，Host 写到 `~/.dsh/inline-studio/themes/user-<timestamp>/`。
+
+## 素材与动画
+
+- NPC 来自一张 3×3 小镇九宫格（`assets/themes/cozy-town/source-sheet.jpg`，第 9 格空）。流水线：切 9 格 → 逐帧四角 flood fill 去米白底 → 取窗口内所有帧的并集 bbox（固定裁切不抖）→ 预乘 alpha 缩放 → 透明动画 WebP。
+- 8 个角色的 idle 与 work 共用一个**全局方形裁切框**，保证彼此相对大小和站位一致；输出 10 帧 / 5fps / 128px（idle、work 都是 2 秒循环）。
+- work 素材在工作视频里偏小，成品是**在图片层整体放大 10%（脚底为锚点）**，脚本本身不带缩放参数。
+- 头像用 `out/头像.png` 手工扣好的 8 个正圆，按 3×3 取 alpha 边界、统一正方形边长，存 `heads/<tone>.png`；`head` / `headWork` 都指向这张静图。
+- 场景图 2048×1152，裁黑边 + 四角去黑后存 1600×312（`aspect: 5.128`）。
+- **场景背景必须用 `<img>`**，不能用 CSS `background-image`：同一相对 URL 在 Electron 页面里作为背景不渲染，作为 `<img src>` 正常。
+- 场景里 NPC 高度为场景高的 40%（`slots.height`），banner 高度随聊天宽度自适应。
+- `require.asset` 不存在（测试/预览）或图片 404 时，`Sprite` / `Avatar` 回退成原来的 SVG 小精灵。
+
+## 视觉与无障碍
+
+- 样式是行内 `<style>` + class；`prefers-reduced-motion` 下停掉动画和状态点。
+- 文本颜色继承 `--dsw-alias-*` / `--dsh-content-font-size-*`；只有小精灵本体用固定配色（属于 artwork）。`--ds-font-family-code` 不存在，用系统等宽栈。
+- 运行行只有一个 visually-hidden 的“正在深度求索”给读屏，视觉上无标签、无计数、无计时。
+
+## 已知限制
+
+- 折叠的过程组只显示 Chat 原生摘要，**展开后**才看到插件渲染的 chip；要在折叠态也换，得替换 `turn-process` / `assistant-step`，代价很大。
+- 思考正文在当前 profile 被 `@deepseek-ai/dsh-experimental-cot-translation-bundle` 的 0 号占位遮住（有意让位）；停用那个 bundle 后本插件正文才生效。折叠时的预览行始终是原生文本。
+- Slots inspector 里所有 client 包的 registrant 都显示为 `WC`，不能靠它区分插件，要看优先级和实际渲染。
+- 详情卡是自绘，不是 ui-tool 原生卡（原因见上）。
+
+## 验证
+
+```bash
+npm test        # 11 条断言：优先级、点击展开、失败/准备中、子调用、思考正文、banner 与 portal 清理、主题页
+npm run preview # 生成 assets/preview*.html，可再用无头 Chrome 截图
+```
+
+手动回归（GUI 里）：
+
+1. 展开一轮对话的过程组 → 应看到一排头像 chip，而不是原生 `>` 行；点 chip 看参数/结果。
+2. “查看调用详情”打开轨迹；文件类调用“打开文件”打开右侧面板。
+3. 运行中 → 底部是一条街景，干活的那位切动画；没有工具在跑时 think 值班。
+4. 插件页切换主题 → 聊天区立即重绘；新建主题保存后立即可用。
+5. 若还是原生行：看控制台有没有 `slot entry crashed`，再用 slot inspector 确认 `conversation.chat.node` 的 `key=tool-call` 优先级是否为 -10。
+
+## 回滚
+
+```bash
+# 界面：插件 → 已安装 → 卸载；或
+plugin_manager remove_bundle target=@fictionking/dsh-running-theme
+```
+
+卸载会清掉 profile 的 bundle 行与软链，仓库文件不受影响。
+
+## 关键路径
+
+- 本机安装（deploy 产物）：`~/.dsh/plugins/@fictionking/dsh-running-theme`
+- profile：`~/.dsh/profiles/desktop`（`package.json` / `node_modules` / `pnpm-lock.yaml`）
+- 用户主题：`~/.dsh/inline-studio/themes/<id>/`
+- 会话转写：`~/.dsh/sessions/<workspace-slug>/<session>/session.v4.jsonl.zstd`（`zstd -dc` 解压）
+
+## 待办
+
+1. 折叠态也显示角色：研究替换 `turn-process` 组头（有 `useChatGroup` 钩子），要复刻展开/收起、动效与 `data-chat-*` 契约，风险高。
+2. 思考正文的归属：保持让位 CoT 翻译，还是用 Config 暴露 priority 开关。
+3. 插件 Config：动画开关、chip 密度、是否投射 sub-call。
+4. 工位 banner 目前固定 8 个；按 profile 配工位要跟 Config 一起做。
+5. 测试补 `openFile` / `inspectCall` 回调、长输出滚动，以及“锚点唯一”的正向断言。

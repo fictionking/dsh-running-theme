@@ -2,6 +2,13 @@
 
 在这个仓库里干活（人或 AI）的约定。**发布相关的规则是硬要求**，每次发版都必须按顺序执行。
 
+## 先读什么
+
+- 要改代码：先读 [`docs/development.md`](docs/development.md)——插槽、运行行 portal、主题系统、素材管线、已知限制都在那里。
+- README 面向普通用户，只写功能，不要往里塞实现细节。
+
+一句话架构：纯客户端从 Chat Node Store 读对话；`client.js` 承担全部 UI 与插槽；`index.js`（Host）只提供主题注册表和主题文件路由，不落对话快照。
+
 ## 版本号规则
 
 - **唯一来源是 `package.json` 的 `version`**；`CHANGELOG.md` 最新一节的标题、git tag 都必须与它一致。
@@ -11,6 +18,7 @@
   - 插件契约变更（槽位、配置项、主题 `theme.json` 格式不兼容）→ 1.0 之前仍走 **minor**，但必须在 CHANGELOG 里写明 breaking；1.0 之后走 major。
 - **已发布的版本号不可复用**：内容有变化就发新版本，不要改已 push 的 tag，也不要覆盖 npm 上已有的版本。
 - tag 统一 `vX.Y.Z`，用 **annotated tag**（`git tag -a`，轻量 tag 不会被 `git push --follow-tags` 推上去），且必须指向产生该版本的提交。
+- 只改文档、不想发版时，可以只 push；下次发版时再把版本号与 CHANGELOG 一起补上。
 
 ## 发布流程（按顺序，不许跳步）
 
@@ -34,6 +42,7 @@ npm view @fictionking/dsh-running-theme version   # 10. 确认线上版本
 ```
 
 - 第 9 步的 tgz 直接取自 registry，保证 Release 附件和 npm 上是**同一份文件**（可对 sha256）；notes 从 `CHANGELOG.md` 对应小节生成。
+- 条目已经收录进 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（`data/plugins/fictionking__dsh-running-theme.yml`）；改描述/分类时去那边提 PR，只改自己这一条。
 
 ## 部署方式
 
@@ -45,7 +54,7 @@ npm view @fictionking/dsh-running-theme version   # 10. 确认线上版本
 
 - Conventional Commits：`feat:` / `fix:` / `docs:` / `chore:` / `style:` / `refactor:`。
 - 一次提交只做一件事；生成物 `assets/themes/registry.svg` 跟着相关改动一起提交。
-- 改了实现行为，同步更新 `HANDOFF.md`（交接记录）和 `CHANGELOG.md`。
+- 改了实现行为，同步更新 `docs/development.md` 和 `CHANGELOG.md`。
 
 ## 开发命令
 
@@ -56,5 +65,3 @@ npm view @fictionking/dsh-running-theme version   # 10. 确认线上版本
 | `npm run themes` | 重建 `assets/themes/registry.svg` |
 | `python3 scripts/build-preview-webp.py` | 重建 README 里的主题演示动画 |
 | `npm run deploy` | 打包并部署到本机 DSH profile |
-
-README 面向普通用户，只写功能；实现细节、限制和回滚都放 `HANDOFF.md`。

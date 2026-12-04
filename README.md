@@ -36,7 +36,6 @@
 - 内置主题只读，想改就「复制并编辑」，会生成一份可编辑、可删的副本。
 - 想自己做主题：格式与步骤见 [assets/themes/README.md](assets/themes/README.md)。
 
-开发与实现细节见 [HANDOFF.md](HANDOFF.md)。
 
 ## 许可
 
