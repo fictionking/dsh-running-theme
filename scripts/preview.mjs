@@ -7,10 +7,10 @@
  * without booting the app.
  *
  * Usage: npm run preview
- *        writes assets/preview.html and assets/preview-expanded.html
+ *        writes out/preview.html, out/preview-expanded.html and out/preview-theme.html
  */
 import { createRequire } from 'node:module'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { JSDOM } from 'jsdom'
@@ -312,23 +312,26 @@ const page = (title, sections) => `<!doctype html>
   .panel .dsi-modal .dsi-btn.is-primary{border-color:#7ea2ff;color:#7ea2ff}
   .panel .dsi-modal .dsi-input{color:#e9ebf0;border-color:rgba(255,255,255,.2)}
 </style></head><body>
-<h1>dsh-inline-studio · ${title}</h1>
+<h1>dsh-running-theme · ${title}</h1>
 ${sections.join('\n')}
 </body></html>`
 
-writeFileSync(join(root, 'assets', 'preview.html'), page('静态渲染预览', [
+const outDir = join(root, 'out')
+mkdirSync(outDir, { recursive: true })
+
+writeFileSync(join(outDir, 'preview.html'), page('静态渲染预览', [
   panel('正在深度求索：一排工位 · 亮色', banner, false),
   panel('正在深度求索：一排工位 · 暗色', banner, true),
   panel('工具调用：一排小精灵 · 亮色', render(fixture.bash) + '<div class="gap"></div>' + render(prepared) + '<div class="gap"></div>' + render(failed), false),
   panel('工具调用：一排小精灵 · 暗色', render(nested), true),
   panel('思考正文（展开后）· 暗色', reasoning, true),
 ]))
-writeFileSync(join(root, 'assets', 'preview-expanded.html'), page('展开态预览', [
+writeFileSync(join(outDir, 'preview-expanded.html'), page('展开态预览', [
   panel('点开 chip：参数 / 结果 / 动作 · 亮色', expanded, false),
 ]))
-writeFileSync(join(root, 'assets', 'preview-theme.html'), page('主题管理预览', [
+writeFileSync(join(outDir, 'preview-theme.html'), page('主题管理预览', [
   panel('插件详情 · 当前主题', studioHome, false),
   panel('更换主题 · 全部主题', studioPick, false),
   panel('新建主题 · 上传与拖动定位', studioCreate, false),
 ]))
-console.log('wrote assets/preview.html and assets/preview-expanded.html')
+console.log('wrote out/preview.html, out/preview-expanded.html and out/preview-theme.html')
