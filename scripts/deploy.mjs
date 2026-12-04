@@ -104,11 +104,17 @@ function patchLock(lock, spec, version) {
       const lineIndent = line.length - line.trimStart().length
       if (lineIndent <= indent) break
       if (line.trim().startsWith('specifier:')) {
-        lines[next] = `${' '.repeat(lineIndent)}specifier: ${spec}`
-        changed = true
+        const replacement = `${' '.repeat(lineIndent)}specifier: ${spec}`
+        if (replacement !== line) {
+          lines[next] = replacement
+          changed = true
+        }
       } else if (line.trim().startsWith('version:')) {
-        lines[next] = `${' '.repeat(lineIndent)}version: ${version}`
-        changed = true
+        const replacement = `${' '.repeat(lineIndent)}version: ${version}`
+        if (replacement !== line) {
+          lines[next] = replacement
+          changed = true
+        }
       }
     }
   }
@@ -138,7 +144,7 @@ function wireProfile(profileDir, installDir) {
   } catch {
     current = ''
   }
-  if (resolve(linkPath) !== resolve(installDir) || current !== installDir) {
+  if (current !== installDir) {
     if (existsSync(linkPath) || current) {
       if (!lstatSync(linkPath).isSymbolicLink()) fail(`${linkPath} is not a symlink; remove it by hand`)
       unlinkSync(linkPath)
