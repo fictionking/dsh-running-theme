@@ -2,7 +2,7 @@
 
 把 DSH 对话里的过程显示换成**一条小镇街景 + 8 个 NPC**：谁在干活谁动，其余人在街上待着。
 
-![8 个工位轮流从「空闲」切到「干活」](assets/preview-theme.webp)
+![8 个工位轮流从「空闲」切到「干活」](https://raw.githubusercontent.com/fictionking/dsh-running-theme/master/assets/preview-theme.webp)
 
 *上面是插件详情页里的主题演示（已加速）：思考、命令、文件、写入、搜索、网络、代理、计划依次亮起。*
 
@@ -14,6 +14,10 @@
 - **思考**：思考那一行、以及折叠的过程组标题，前面的图标都跟着当前活动换成工位头像。
 - **主题**：背景、动画、头像、站位都能换。插件详情页里可以预览、切换、复制并编辑、新建和删除主题，切换后聊天区立即重绘。
 
+## 安装
+
+在 DSH 的「插件」页，把包名 `@fictionking/dsh-running-theme` 填进安装框，点安装即可；需要 DeepSeek Harness `0.2.2-rc.1` 或更高版本，Web 版和桌面版都能用。
+
 ## 主题
 
 - 自带「小镇工坊」主题：8 位居民在同一条商店街上，空闲和干活各一套循环动画。
@@ -22,3 +26,7 @@
 - 想自己做主题：格式与步骤见 [assets/themes/README.md](assets/themes/README.md)。
 
 开发与实现细节见 [HANDOFF.md](HANDOFF.md)。
+
+## 许可
+
+PolyForm Noncommercial 1.0.0：个人与非商业用途免费，商业用途需另行授权，详见 [LICENSE](LICENSE)。

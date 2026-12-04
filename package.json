@@ -1,9 +1,29 @@
 {
   "name": "@fictionking/dsh-running-theme",
   "version": "0.2.0",
-  "private": true,
-  "type": "module",
   "description": "Theme the DSH chat running row and process rows with a town scene and NPC avatars",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "theme",
+    "chat-ui",
+    "npc"
+  ],
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "fictionking <fictionking@hotmail.com>",
+  "homepage": "https://github.com/fictionking/dsh-running-theme#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fictionking/dsh-running-theme.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fictionking/dsh-running-theme/issues"
+  },
+  "type": "module",
+  "engines": {
+    "dsh": ">=0.2.2-rc.1"
+  },
   "scripts": {
     "test": "node --test --test-force-exit test/*.test.mjs",
     "preview": "node scripts/preview.mjs",
@@ -20,10 +40,12 @@
     "index.js",
     "client.js",
     "cordis.patch.yml",
+    "theme-registry.js",
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "theme-registry.js",
+    "CHANGELOG.md",
+    "LICENSE",
     "assets/themes"
   ],
   "dsh": {
@@ -40,6 +62,9 @@
         "@deepseek-ai/dsh-client-ui-tool"
       ]
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "devDependencies": {
     "jsdom": "^24.1.3",
