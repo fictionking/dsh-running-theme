@@ -47,7 +47,8 @@
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
-    "assets/themes"
+    "assets/themes",
+    "!assets/themes/*/source-sheet.*"
   ],
   "dsh": {
     "bundle": {
