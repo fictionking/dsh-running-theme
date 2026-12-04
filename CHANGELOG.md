@@ -2,6 +2,11 @@
 
 版本号以本文件与 `package.json` 的 `version` 为准；发版时打 `vX.Y.Z` tag。
 
+## 0.2.1 — 2026-12-04
+
+- 新增 `npm run deploy`：`npm pack` 后装到 `~/.dsh/plugins/@fictionking/dsh-running-theme` 并把 profile 指过去，插件不再依赖仓库路径。
+- 新增 `AGENTS.md`：版本号规则与发布顺序（改版本 → 提交 → 打 tag → deploy → npm publish → push）。
+
 ## 0.2.0 — 2026-12-04
 
 - 插件改名为 `@fictionking/dsh-running-theme`（仓库目录同步改名），并更新主题注册表与测试夹具。
