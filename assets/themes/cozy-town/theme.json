@@ -63,8 +63,8 @@
     },
     "work": {
       "think": {
-        "left": 7,
-        "bottom": 10,
+        "left": 7.1,
+        "bottom": 10.1,
         "height": 40
       },
       "shell": {

@@ -1,5 +1,5 @@
 {
-  "rev": 1796344621895,
+  "rev": 1796345312013,
   "active": "cozy-town",
   "themes": {
     "cozy-town": {
@@ -67,8 +67,8 @@
         },
         "work": {
           "think": {
-            "left": 7,
-            "bottom": 10,
+            "left": 7.1,
+            "bottom": 10.1,
             "height": 40
           },
           "shell": {
