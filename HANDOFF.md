@@ -2,9 +2,9 @@
 
 > 写给下一个会话（尤其是创造模式）接手用。当前会话没有失败，只是把“已验证 / 未验证 / 为什么这样实现”固定下来，避免从头摸索。
 
-- 仓库：`/Users/wjn/code/dsh-inline-studio`
+- 仓库：`/Users/wjn/code/dsh-running-theme`
 - 运行环境：DSH Desktop `0.2.2-rc.5`，profile `desktop`
-- 插件包：`@fictionking/dsh-running-theme@0.1.0`
+- 插件包：`@fictionking/dsh-running-theme@0.2.0`
 - 插件状态：已安装，`plugin_manager` 返回 `application: applied`，`warnings: []`
 
 ## 一句话
@@ -106,13 +106,15 @@
 | `client.js` | 全部 UI 与槽位注册逻辑（约 470 行） |
 | `locale/zh.json` / `locale/en.json` | 插件管理页的标题与描述 |
 | `icon.svg` | 原创图标（小精灵 + 加号徽标） |
-| `test/render.test.mjs` | 10 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文、工位 banner 与 portal 清理） |
+| `test/render.test.mjs` | 11 个 DOM/SSR 断言（注册优先级、点击展开、失败/准备中、子调用、思考正文、工位 banner 与 portal 清理） |
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/preview.mjs` | 生成 `assets/preview.html`（可再截图） |
+| `scripts/build-preview-webp.py` | 用真实主题素材合成 `assets/preview-theme.webp`（README 演示动画） |
 | `scripts/build-npc-idle.py` | 从九宫格 MP4 生成 8 个透明全身 WebP（idle/work） |
 | `scripts/build-npc-heads.py` | 从九宫格静图切 8 个正圆头像 PNG |
 | `scripts/build-npc-head-video.py` | 从九宫格 MP4 生成 8 个正圆头像 WebP |
 | `assets/preview-*.png` | 组件静态渲染预览 |
+| `assets/preview-theme.webp` | 8 个工位轮流 idle→work 的动画（1024×200，64 帧 / 12.8s，透明背景循环） |
 
 ### 槽位
 
@@ -181,6 +183,13 @@ ctx.slots.inject('conversation.chat.reasoning.body', () => ctx.slots.register({
 - Slots inspector 里所有 `dsh.client` 包的 registrant 都显示为 `WC`（Client 模块运行时的共享 fiber 名），**不能**靠 registrant 区分插件；要看优先级/组件行为。
 - 文件权限当前是 `600`（write 工具创建），如需分享可 `chmod 644`。
 
+## 部署（profile 里是 link，不是拷贝）
+
+- profile 的依赖是 `link:/Users/wjn/code/dsh-running-theme`，三处要一致：`~/.dsh/profiles/desktop/package.json` 的依赖、`pnpm-lock.yaml` 的 `specifier`/`version`、`node_modules/@fictionking/dsh-running-theme` 软链。
+- **仓库改名或移动后**：进程里已加载的 Host 半侧还在跑，但它的 `ROOT` 仍指向旧路径，于是 `/inline-studio/registry` 返回空 `themes`、主题素材 404（表现就是图片全没了），插件列表里这个 bundle 变成 `availability: missing`。
+- 恢复顺序：改上面三处路径 → `plugin_manager set_bundle enabled=false` 再 `enabled=true`（重载会重算 `ROOT`，无需重启 DSH）→ 浏览器刷新。只改路径不重载的话，要重启 DSH 才生效。
+- 版本号：`package.json` 的 `version` 是唯一来源，插件列表直接读它（`link:` 安装也能读到）；发版写 `CHANGELOG.md` 并打 `vX.Y.Z` tag。
+
 ## 回滚
 
 ```bash
@@ -194,7 +203,7 @@ plugin_manager remove_bundle target=@fictionking/dsh-running-theme
 ## 关键位置
 
 - 安装日志：`~/.dsh/profiles/desktop/.plugin-manager/logs/operation-CC1P2E/pnpm.log`
-- profile 软链：`~/.dsh/profiles/desktop/node_modules/@fictionking/dsh-running-theme`
+- profile 软链：`~/.dsh/profiles/desktop/node_modules/@fictionking/dsh-running-theme` → 仓库目录（改名后要重指，见「部署」）
 - 会话转写：`~/.dsh/sessions/--Users-wjn-code-dsh-inline-studio--/<session>/session.v4.jsonl.zstd`（`zstd -dc` 解压）
 - 测试：`npm test`；预览：`npm run preview` → `assets/preview.html`
 
