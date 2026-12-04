@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -116,6 +116,54 @@ function filePathFor(id, key) {
   return null
 }
 
+function themeSource(id) {
+  const packaged = join(PACKAGE_THEMES, id)
+  if (existsSync(join(packaged, 'theme.json'))) return packaged
+  const user = join(USER_THEMES, id)
+  if (existsSync(join(user, 'theme.json'))) return user
+  return null
+}
+
+async function copyTheme(request, response) {
+  if (!sameOrigin(request)) {
+    json(response, 403, { error: 'origin rejected' })
+    return
+  }
+  let payload
+  try {
+    payload = JSON.parse((await readBody(request)).toString('utf8'))
+  } catch {
+    json(response, 400, { error: 'invalid payload' })
+    return
+  }
+  if (payload === null || typeof payload !== 'object' || !safeId(payload.source)) {
+    json(response, 400, { error: 'invalid source' })
+    return
+  }
+  const source = themeSource(payload.source)
+  if (source === null) {
+    json(response, 404, { error: 'theme not found' })
+    return
+  }
+  const id = safeId(payload.id) ? payload.id : 'user-' + Date.now()
+  const target = join(USER_THEMES, id)
+  const temp = join(USER_THEMES, `.tmp-${id}-${Date.now()}`)
+  try {
+    cpSync(source, temp, { recursive: true, filter: (path) => !path.endsWith('.DS_Store') })
+    const manifestFile = join(temp, 'theme.json')
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
+    manifest.default = false
+    writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n')
+    rmSync(target, { recursive: true, force: true })
+    renameSync(temp, target)
+  } catch (error) {
+    rmSync(temp, { recursive: true, force: true })
+    json(response, 500, { error: error.message })
+    return
+  }
+  json(response, 200, { id, registry: registry() })
+}
+
 async function saveTheme(request, response) {
   if (!sameOrigin(request)) {
     json(response, 403, { error: 'origin rejected' })
@@ -136,6 +184,9 @@ async function saveTheme(request, response) {
   const target = join(USER_THEMES, payload.id)
   const temp = join(USER_THEMES, `.tmp-${payload.id}-${Date.now()}`)
   try {
+    if (existsSync(target)) {
+      cpSync(target, temp, { recursive: true, filter: (path) => !path.endsWith('.DS_Store') })
+    }
     mkdirSync(join(temp, 'idle'), { recursive: true })
     mkdirSync(join(temp, 'work'), { recursive: true })
     mkdirSync(join(temp, 'heads'), { recursive: true })
@@ -204,6 +255,10 @@ async function handle(request, response) {
   }
   if (request.method === 'POST' && pathname === '/inline-studio/themes') {
     await saveTheme(request, response)
+    return
+  }
+  if (request.method === 'POST' && pathname === '/inline-studio/copy') {
+    await copyTheme(request, response)
     return
   }
   if (request.method === 'GET' && pathname.startsWith('/inline-studio/themes/')) {

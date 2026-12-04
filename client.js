@@ -623,6 +623,17 @@ window.__ModuleLoader__.load({
       return themePath(theme, (theme.manifest && theme.manifest.scene) || 'scene.webp')
     }
 
+    function themeUrls(theme) {
+      const urls = { scene: themeScene(theme) }
+      for (const tone of NPC_TONES) {
+        urls[tone + '.idle'] = themeImage(theme, 'idle', tone)
+        urls[tone + '.work'] = themeImage(theme, 'work', tone)
+        urls[tone + '.head'] = themeImage(theme, 'head', tone)
+        urls[tone + '.headWork'] = themeImage(theme, 'headWork', tone)
+      }
+      return urls
+    }
+
     function themeSlot(theme, tone, active) {
       const slots = (theme.manifest && theme.manifest.slots) || FALLBACK_MANIFEST.slots
       return (active ? slots.work : slots.idle)?.[tone]
@@ -747,32 +758,6 @@ window.__ModuleLoader__.load({
         || themes.find((theme) => theme.id === catalog.active)
         || DEFAULT_THEME
       setThemeState({ themes, active, ready: true })
-    }
-
-    async function materializeTheme(theme) {
-      const files = {}
-      const urls = {}
-      const jobs = []
-      const grab = (key, url) => {
-        if (!url) return
-        jobs.push(fetch(url)
-          .then((response) => (response.ok ? response.blob() : null))
-          .then((blob) => {
-            if (!blob) return
-            files[key] = blob
-            urls[key] = URL.createObjectURL(blob)
-          })
-          .catch(() => {}))
-      }
-      grab('scene', themeScene(theme))
-      for (const tone of NPC_TONES) {
-        grab(tone + '.idle', themeImage(theme, 'idle', tone))
-        grab(tone + '.work', themeImage(theme, 'work', tone))
-        grab(tone + '.head', themeImage(theme, 'head', tone))
-        grab(tone + '.headWork', themeImage(theme, 'headWork', tone))
-      }
-      await Promise.all(jobs)
-      return { files, urls }
     }
 
     function SpriteFallback({ tone, size }) {
@@ -1522,8 +1507,10 @@ window.__ModuleLoader__.load({
           setError(tr('themeNeedName'))
           return
         }
-        const files = { ...((initial && initial.files) || {}), ...draft.files }
-        if (!files.scene) {
+        const files = { ...draft.files }
+        const hasScene = files.scene !== undefined
+          || (initial && initial.urls && initial.urls.scene)
+        if (!hasScene) {
           setError(tr('themeNeedScene'))
           return
         }
@@ -1698,20 +1685,33 @@ window.__ModuleLoader__.load({
       const beginEdit = async (theme) => {
         setPreparing(true)
         setEditing(null)
-        setDemoPick('')
         setMode('create')
         try {
-          const materialized = await materializeTheme(theme)
+          let target = theme
+          if (theme.kind !== 'user') {
+            const response = await fetch('/inline-studio/copy', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ source: theme.id }),
+            })
+            if (!response.ok) throw new Error('copy failed')
+            const data = await response.json()
+            const themes = themesFromRegistry(data.registry)
+            if (!themes.some((item) => item.id === DEFAULT_THEME.id)) themes.push(DEFAULT_THEME)
+            target = themes.find((item) => item.id === data.id)
+            if (!target) throw new Error('copy missing')
+            setThemeState({ ...themeState, themes, ready: true })
+          }
           const initial = {
-            name: manifestText(theme.manifest, 'name'),
-            description: manifestText(theme.manifest, 'description'),
-            slots: theme.manifest.slots,
-            aspect: theme.manifest.aspect,
-            files: materialized.files,
-            urls: materialized.urls,
+            name: manifestText(target.manifest, 'name'),
+            description: manifestText(target.manifest, 'description'),
+            slots: target.manifest.slots,
+            aspect: target.manifest.aspect,
+            files: {},
+            urls: themeUrls(target),
             createdAt: Date.now(),
           }
-          setEditing({ initial, editId: theme.kind === 'user' ? theme.id : null })
+          setEditing({ initial, editId: target.id })
         } catch {
           close()
         } finally {
@@ -1744,7 +1744,7 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'dsi-btn',
-            onClick: () => { setEditing(null); setMode('create') },
+            onClick: () => { setPreparing(false); setEditing(null); setMode('create') },
           }, tr('themeNew')),
         ),
       )
