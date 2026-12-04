@@ -23,8 +23,17 @@ git tag -a vX.Y.Z -m "X.Y.Z"              # 5. 打 annotated tag（轻量 tag �
 npm run deploy                             # 6. 装进本机 DSH（宿主侧 HMR 重载，浏览器刷新客户端）
 npm publish --access public                # 7. 发布到 npm
 git push --follow-tags                     # 8. 推代码和 tag
-npm view @fictionking/dsh-running-theme version   # 9. 确认线上版本
+
+# 9. GitHub Release 里挂同一份 npm 打包产物
+curl -sL "$(npm view @fictionking/dsh-running-theme@X.Y.Z dist.tarball)" \
+  -o /tmp/fictionking-dsh-running-theme-X.Y.Z.tgz
+gh release create vX.Y.Z --verify-tag --title "vX.Y.Z" \
+  --notes-file /tmp/notes-X.Y.Z.md /tmp/fictionking-dsh-running-theme-X.Y.Z.tgz
+
+npm view @fictionking/dsh-running-theme version   # 10. 确认线上版本
 ```
+
+- 第 9 步的 tgz 直接取自 registry，保证 Release 附件和 npm 上是**同一份文件**（可对 sha256）；notes 从 `CHANGELOG.md` 对应小节生成。
 
 ## 部署方式
 
