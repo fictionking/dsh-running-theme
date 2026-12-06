@@ -42,4 +42,4 @@ jobs:
       - run: npm test
       # Trusted publishing: npm exchanges the GitHub OIDC token for a short-lived
       # credential, so no NPM_TOKEN secret is needed (and provenance is automatic).
-      - run: npm publish --access public
+      - run: npm publish --access public --loglevel=verbose
