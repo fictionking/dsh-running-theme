@@ -466,6 +466,18 @@ test('saving a new theme sends the picked scene and webp asset paths', async () 
       Simulate.change(sceneInput, { target: { files: [file] } })
     })
 
+    const scaleInputs = doc.querySelectorAll('.dsi-theme-editor .dsi-scale')
+    const flipButtons = doc.querySelectorAll('.dsi-theme-editor .dsi-flip')
+    assert.equal(scaleInputs.length, 8, 'one scale field per station')
+    assert.equal(flipButtons.length, 8, 'one flip toggle per station')
+    await act(async () => {
+      Simulate.change(scaleInputs[0], { target: { value: '1.2' } })
+    })
+    await act(async () => {
+      flipButtons[0].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+    })
+    assert.equal(flipButtons[0].getAttribute('aria-pressed'), 'true', 'flip toggles on')
+
     const save = [...doc.querySelectorAll('button')].find((node) => node.textContent === 'themeSave')
     assert.ok(save, 'save button exists')
     await act(async () => {
@@ -479,6 +491,7 @@ test('saving a new theme sends the picked scene and webp asset paths', async () 
     assert.ok(posted.files.scene, 'the picked scene is uploaded')
     assert.equal(posted.manifest.assets.head, 'heads/{tone}.webp')
     assert.equal(posted.manifest.assets.idle, 'idle/{tone}.webp')
+    assert.equal(posted.manifest.npc, undefined, 'scale and flip are baked, not persisted')
 
     await act(async () => { root.unmount() })
   } finally {

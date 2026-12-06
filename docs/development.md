@@ -96,6 +96,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 
 - 首页：当前主题预览 + 更换 / 新建；更换列表里点卡片即启用；打开页面时 `refreshThemes()` 重拉一次 registry。
 - 新建/编辑在浮层里：选择主题是单列大预览；演示 `useThemeDemo` 每 4000ms 切一个工位（idle → work，正好播完 2 轮 2 秒动画），编辑器里点「演示」才播草稿。
+- 每个 NPC 行末有缩放（数字输入）和左右反转（⇋）两个控件：它们在编辑器里用 CSS transform 实时预览（预览框会裁掉溢出的部分），**保存时用 canvas 把效果烘焙进图片本身**——画布尺寸不变、以脚底中心缩放，超出画布的部分裁掉，头像只做镜像。所以保存出来的主题只有背景 + 8 组图片，没有额外的 manifest 字段。
 - 保存：客户端把图片统一转 WebP（动图原样保留）后 base64 上传，Host 写到 `~/.dsh/inline-studio/themes/user-<timestamp>/`。
 
 ## 素材与动画

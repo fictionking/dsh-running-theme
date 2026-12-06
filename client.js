@@ -37,6 +37,9 @@ window.__ModuleLoader__.load({
       themeHead: '头像',
       themePositions: '人物位置',
       themeDrag: '拖动人物调整站位',
+      themeScale: '缩放',
+      themeFlip: '反转',
+      themeBakeHint: '缩放和反转会直接写进保存的图片里；放大后超出画布的部分会被裁掉。',
       themeNoScene: '还没上传背景图',
       themeLocal: '本地主题',
       themeUsing: '使用中',
@@ -96,6 +99,9 @@ window.__ModuleLoader__.load({
       themeHead: 'Avatar',
       themePositions: 'Positions',
       themeDrag: 'Drag a character to move it',
+      themeScale: 'Scale',
+      themeFlip: 'Flip',
+      themeBakeHint: 'Scale and flip are baked into the saved images; anything outside the canvas after enlarging is clipped.',
       themeNoScene: 'No background yet',
       themeLocal: 'Local',
       themeUsing: 'In use',
@@ -200,7 +206,8 @@ window.__ModuleLoader__.load({
 .dsi-theme-preview{position:relative;width:100%;overflow:hidden;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px;background:var(--dsw-alias-bg-layer-1, rgba(128,128,128,.05))}
 .dsi-theme-preview.is-compact{pointer-events:none}
 .dsi-theme-preview-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
-.dsi-theme-preview-npc{position:absolute;transform:translateX(-50%);object-fit:contain;pointer-events:none}
+.dsi-theme-preview-npc{position:absolute;transform:translateX(-50%);overflow:hidden;pointer-events:none;line-height:0}
+.dsi-theme-preview-npc img{display:block;height:100%;width:auto;transform-origin:50% 100%}
 .dsi-theme-preview-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.4}
 .dsi-theme-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:10px}
 .dsi-theme-card{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px}
@@ -221,12 +228,14 @@ window.__ModuleLoader__.load({
 .dsi-file-empty{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;flex:none;opacity:.4;border:1px dashed var(--dsw-alias-border-l2, rgba(128,128,128,.3));border-radius:6px}
 .dsi-file-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsi-tone-grid{display:flex;flex-direction:column;gap:6px}
-.dsi-tone-row{display:grid;grid-template-columns:56px repeat(3, minmax(0, 1fr));gap:8px;align-items:center}
+.dsi-tone-row{display:grid;grid-template-columns:56px repeat(3, minmax(0, 1fr)) 66px 30px;gap:8px;align-items:center}
+.dsi-scale{width:100%;min-width:0;padding:3px 4px;font-size:11px;text-align:center}
+.dsi-flip{width:30px;padding:3px 0;font-size:12px;line-height:16px;text-align:center}
 .dsi-tone-name{font-weight:600;font-size:12px}
 .dsi-pos-tabs{display:flex;gap:6px}
 .dsi-position{position:relative;width:100%;overflow:hidden;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px;background:var(--dsw-alias-bg-layer-1, rgba(128,128,128,.05));touch-action:none}
 .dsi-position-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
-.dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;cursor:grab;touch-action:none}
+.dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;overflow:hidden;cursor:grab;touch-action:none}
 .dsi-position-npc img{height:100%;width:auto;display:block;pointer-events:none}
 .dsi-position-fallback{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:999px;border:1px dashed currentColor;font-size:10px;opacity:.7}
 .dsi-theme-error{color:var(--dsw-alias-state-error-primary, #d34b4b);font-size:12px}
@@ -664,6 +673,22 @@ window.__ModuleLoader__.load({
         || FALLBACK_MANIFEST.slots.idle[tone]
     }
 
+    /** Per-station appearance overrides stored in theme.json (`npc`). */
+    function themeNpc(theme, tone) {
+      const row = ((theme.manifest && theme.manifest.npc) || {})[tone] || {}
+      const scale = Number(row.scale)
+      return {
+        scale: Number.isFinite(scale) && scale > 0 ? Math.min(3, Math.max(0.3, scale)) : 1,
+        flip: row.flip === true,
+      }
+    }
+
+    /** Mirroring is just a negative X scale, so one transform covers both. */
+    function npcTransform(npc, centered) {
+      const scale = npc.flip ? -npc.scale : npc.scale
+      return (centered ? 'translateX(-50%) ' : '') + 'scale(' + scale + ')'
+    }
+
     function swapImageExtension(url) {
       if (!url) return ''
       if (/\.webp$/i.test(url)) return url.replace(/\.webp$/i, '.png')
@@ -682,6 +707,46 @@ window.__ModuleLoader__.load({
         reader.onerror = () => reject(reader.error)
         reader.readAsDataURL(blob)
       })
+    }
+
+    /** Fetch an image the user did not re-pick, so it can be transformed too. */
+    async function imageBlob(url) {
+      if (!url) return null
+      try {
+        const response = await fetch(url, { cache: 'no-store' })
+        if (!response.ok) return null
+        return await response.blob()
+      } catch {
+        return null
+      }
+    }
+
+    /**
+     * Bake a per-station scale / mirror into the bitmap: the canvas keeps its
+     * size, the content is scaled around the bottom centre and whatever leaves
+     * the canvas is clipped. Head avatars only mirror — scaling them would crop
+     * the circle.
+     */
+    async function bakeNpcImage(blob, npc) {
+      const scale = Math.min(3, Math.max(0.3, Number(npc.scale) || 1))
+      const flip = npc.flip === true
+      if (scale === 1 && !flip) return blob
+      if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') return blob
+      try {
+        const bitmap = await createImageBitmap(blob)
+        const canvas = document.createElement('canvas')
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        const context = canvas.getContext('2d')
+        if (context === null) return blob
+        context.translate(canvas.width / 2, canvas.height)
+        context.scale(flip ? -scale : scale, scale)
+        context.drawImage(bitmap, -canvas.width / 2, -canvas.height)
+        const baked = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.92))
+        return baked || blob
+      } catch {
+        return blob
+      }
     }
 
     async function webpBlob(blob) {
@@ -1135,6 +1200,7 @@ window.__ModuleLoader__.load({
           alt: '',
           draggable: false,
           decoding: 'async',
+          style: { transform: npcTransform(themeNpc(theme, tone), false), transformOrigin: '50% 100%' },
           onError: () => setFailed(true),
         })
       }
@@ -1414,21 +1480,23 @@ window.__ModuleLoader__.load({
             : themeImage(theme, 'idle', tone)
           if (!url) return null
           const slot = themeSlot(theme, tone, active)
-          return h('img', {
+          return h('span', {
             key: tone,
             className: 'dsi-theme-preview-npc',
+            style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
+          }, h('img', {
             src: url,
             alt: '',
             draggable: false,
-            style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
-          })
+            style: { transform: npcTransform(themeNpc(theme, tone), false) },
+          }))
         }),
         step === null ? null : h('span', { className: 'dsi-theme-demo-label' },
           (typeof tr === 'function' ? tr('station.' + step.tone) : step.tone) + ' · ' + (typeof tr === 'function' ? tr(step.phase === 'work' ? 'themeWork' : 'themeIdle') : step.phase)),
       )
     }
 
-    function DraftPreview({ urls, slots, aspect, demo, tr }) {
+    function DraftPreview({ urls, slots, aspect, demo, tr, npc }) {
       const step = useThemeDemo(demo)
       return h('div', { className: 'dsi-theme-preview', style: { aspectRatio: String(aspect || '5.128') } },
         urls.scene
@@ -1442,14 +1510,16 @@ window.__ModuleLoader__.load({
             : urls[tone + '.idle']
           if (!url) return null
           const slot = (slots[phase] && slots[phase][tone]) || slots.idle[tone]
-          return h('img', {
+          return h('span', {
             key: tone,
             className: 'dsi-theme-preview-npc',
+            style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
+          }, h('img', {
             src: url,
             alt: '',
             draggable: false,
-            style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
-          })
+            style: { transform: npcTransform((npc && npc[tone]) || { scale: 1, flip: false }, false) },
+          }))
         }),
         step === null ? null : h('span', { className: 'dsi-theme-demo-label' },
           (typeof tr === 'function' ? tr('station.' + step.tone) : step.tone) + ' · '
@@ -1497,7 +1567,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function PositionEditor({ scene, images, slots, mode, tr, onChange }) {
+    function PositionEditor({ scene, images, slots, mode, tr, onChange, npc }) {
       const frameRef = useRef(null)
       const drag = (event, tone) => {
         if (!frameRef.current) return
@@ -1533,7 +1603,12 @@ window.__ModuleLoader__.load({
             onPointerDown: (event) => drag(event, tone),
             title: tr('station.' + tone),
           }, url
-            ? h('img', { src: url, alt: '', draggable: false })
+            ? h('img', {
+              src: url,
+              alt: '',
+              draggable: false,
+              style: { transform: npcTransform((npc && npc[tone]) || { scale: 1, flip: false }, false) },
+            })
             : h('span', { className: 'dsi-position-fallback' }, tr('station.' + tone)))
         }),
       )
@@ -1548,6 +1623,9 @@ window.__ModuleLoader__.load({
         slots: initial && initial.slots
           ? JSON.parse(JSON.stringify(initial.slots))
           : JSON.parse(JSON.stringify(FALLBACK_MANIFEST.slots)),
+        npc: initial && initial.npc
+          ? JSON.parse(JSON.stringify(initial.npc))
+          : Object.fromEntries(NPC_TONES.map((tone) => [tone, { scale: 1, flip: false }])),
         aspect: (initial && initial.aspect) || FALLBACK_MANIFEST.aspect,
       }))
       const [urls, setUrls] = useState(() => ({ ...((initial && initial.urls) || {}) }))
@@ -1594,6 +1672,16 @@ window.__ModuleLoader__.load({
         })
       }
 
+      const setNpc = (tone, patch) => {
+        setDraft((current) => ({
+          ...current,
+          npc: {
+            ...current.npc,
+            [tone]: { ...(current.npc[tone] || { scale: 1, flip: false }), ...patch },
+          },
+        }))
+      }
+
       const save = async () => {
         if (busy) return
         if (!draft.name.trim()) {
@@ -1614,6 +1702,22 @@ window.__ModuleLoader__.load({
         setBusy(true)
         setError('')
         try {
+          // Scale and mirror are baked into the bitmaps instead of becoming
+          // manifest fields: the saved theme is just scenes, sprites and heads.
+          // Images the user did not re-pick are fetched back so the transform
+          // also applies when only the slider moved.
+          for (const tone of NPC_TONES) {
+            const npc = draft.npc[tone] || { scale: 1, flip: false }
+            if ((Number(npc.scale) || 1) === 1 && npc.flip !== true) continue
+            for (const kind of ['idle', 'work', 'head']) {
+              const key = tone + '.' + kind
+              const source = files[key] || await imageBlob(urls[key])
+              if (!source) continue
+              files[key] = await bakeNpcImage(source, kind === 'head'
+                ? { scale: 1, flip: npc.flip === true }
+                : npc)
+            }
+          }
           const id = editId || 'user-' + Date.now()
           const manifest = {
             name: { zh: draft.name.trim() },
@@ -1696,6 +1800,7 @@ window.__ModuleLoader__.load({
             aspect: draft.aspect,
             demo,
             tr,
+            npc: draft.npc,
           }) : null,
         ),
         h('div', { className: 'dsi-field' },
@@ -1719,6 +1824,7 @@ window.__ModuleLoader__.load({
             mode,
             tr,
             onChange: move,
+            npc: draft.npc,
           }),
           h('span', { className: 'dsi-hint' }, tr('themeDrag')),
         ),
@@ -1743,8 +1849,31 @@ window.__ModuleLoader__.load({
               url: urls[tone + '.head'] || '',
               onPick: (file) => setFile(tone + '.head', file),
             }),
+            h('input', {
+              type: 'number',
+              className: 'dsi-input dsi-scale',
+              min: 0.4,
+              max: 3,
+              step: 0.05,
+              value: (draft.npc[tone] && draft.npc[tone].scale) || 1,
+              title: tr('themeScale'),
+              'aria-label': tr('station.' + tone) + ' · ' + tr('themeScale'),
+              onChange: (event) => {
+                const value = Number(event.target.value)
+                if (Number.isFinite(value) && value > 0) setNpc(tone, { scale: value })
+              },
+            }),
+            h('button', {
+              type: 'button',
+              className: 'dsi-btn dsi-flip' + (draft.npc[tone] && draft.npc[tone].flip ? ' is-active' : ''),
+              title: tr('themeFlip'),
+              'aria-label': tr('station.' + tone) + ' · ' + tr('themeFlip'),
+              'aria-pressed': draft.npc[tone] && draft.npc[tone].flip ? 'true' : 'false',
+              onClick: () => setNpc(tone, { flip: !(draft.npc[tone] && draft.npc[tone].flip) }),
+            }, '⇋'),
           )),
         ),
+        h('span', { className: 'dsi-hint' }, tr('themeBakeHint')),
         error ? h('div', { className: 'dsi-theme-error' }, error) : null,
         h('div', { className: 'dsi-theme-actions' },
           h('button', { type: 'button', className: 'dsi-btn', onClick: onCancel }, tr('themeBack')),
@@ -1809,6 +1938,7 @@ window.__ModuleLoader__.load({
             slots: target.manifest.slots,
             aspect: target.manifest.aspect,
             files: {},
+            npc: target.manifest.npc,
             urls: themeUrls(target),
             createdAt: Date.now(),
           }
