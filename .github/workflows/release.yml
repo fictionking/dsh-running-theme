@@ -17,7 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
+          # No registry-url here: it writes a placeholder _authToken into .npmrc
+          # and npm would then try token auth instead of the OIDC exchange.
       - name: tag matches package.json
         if: startsWith(github.ref, 'refs/tags/')
         run: |
@@ -26,6 +27,11 @@ jobs:
             echo "tag $GITHUB_REF_NAME does not match package.json ($version)"
             exit 1
           }
+      - name: use the public registry without a token
+        run: |
+          npm config set registry https://registry.npmjs.org/
+          npm config delete //registry.npmjs.org/:_authToken --location=user || true
+          npm config delete //registry.npmjs.org/:_authToken || true
       - run: npm ci --no-audit --no-fund
       - run: npm test
       # Trusted publishing: npm exchanges the GitHub OIDC token for a short-lived
