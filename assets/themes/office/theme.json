@@ -1,0 +1,189 @@
+{
+  "name": {
+    "zh": "办公室",
+    "en": "Office",
+    "ja": "オフィス"
+  },
+  "description": {
+    "zh": "同事们在办公室里各忙各的：打字、开会、泡咖啡，谁在干活谁动起来。",
+    "en": "Colleagues busy around the office — typing, meeting, coffee — and whoever is working starts moving.",
+    "ja": "オフィスでそれぞれ仕事をする同僚たち。働いている子だけが動きます。"
+  },
+  "default": false,
+  "scene": "scene.webp",
+  "aspect": 8,
+  "assets": {
+    "idle": "idle/{tone}.webp",
+    "work": "work/{tone}.webp",
+    "head": "heads/{tone}.webp",
+    "headWork": "heads/{tone}.webp"
+  },
+  "slots": {
+    "idle": {
+      "think": {
+        "left": 11,
+        "bottom": 5,
+        "height": 40
+      },
+      "shell": {
+        "left": 21.3,
+        "bottom": 6.5,
+        "height": 40
+      },
+      "read": {
+        "left": 30.8,
+        "bottom": 6.5,
+        "height": 40
+      },
+      "write": {
+        "left": 40.5,
+        "bottom": 6.2,
+        "height": 40
+      },
+      "search": {
+        "left": 51.4,
+        "bottom": 6.3,
+        "height": 40
+      },
+      "web": {
+        "left": 88.5,
+        "bottom": 9.1,
+        "height": 40
+      },
+      "agent": {
+        "left": 62.6,
+        "bottom": 6.6,
+        "height": 40
+      },
+      "plan": {
+        "left": 76.1,
+        "bottom": 6.7,
+        "height": 40
+      }
+    },
+    "work": {
+      "think": {
+        "left": 10.7,
+        "bottom": 5.3,
+        "height": 40
+      },
+      "shell": {
+        "left": 21.4,
+        "bottom": 5.7,
+        "height": 40
+      },
+      "read": {
+        "left": 29.8,
+        "bottom": 6.3,
+        "height": 40
+      },
+      "write": {
+        "left": 40.5,
+        "bottom": 6.4,
+        "height": 40
+      },
+      "search": {
+        "left": 51.4,
+        "bottom": 6.9,
+        "height": 40
+      },
+      "web": {
+        "left": 88.1,
+        "bottom": 8,
+        "height": 40
+      },
+      "agent": {
+        "left": 62.6,
+        "bottom": 6.6,
+        "height": 40
+      },
+      "plan": {
+        "left": 76.1,
+        "bottom": 7.2,
+        "height": 40
+      }
+    }
+  },
+  "npc": {
+    "think": {
+      "idle": {
+        "scale": 1.5,
+        "flip": false
+      },
+      "work": {
+        "scale": 1.87,
+        "flip": false
+      }
+    },
+    "shell": {
+      "idle": {
+        "scale": 1.5,
+        "flip": false
+      },
+      "work": {
+        "scale": 1.7,
+        "flip": false
+      }
+    },
+    "read": {
+      "idle": {
+        "scale": 1.5,
+        "flip": false
+      },
+      "work": {
+        "scale": 1.65,
+        "flip": false
+      }
+    },
+    "write": {
+      "idle": {
+        "scale": 1.5,
+        "flip": false
+      },
+      "work": {
+        "scale": 1.5,
+        "flip": false
+      }
+    },
+    "search": {
+      "idle": {
+        "scale": 1.5,
+        "flip": false
+      },
+      "work": {
+        "scale": 1.55,
+        "flip": false
+      }
+    },
+    "web": {
+      "idle": {
+        "scale": 1.5,
+        "flip": false
+      },
+      "work": {
+        "scale": 1.53,
+        "flip": false
+      }
+    },
+    "agent": {
+      "idle": {
+        "scale": 2,
+        "flip": false
+      },
+      "work": {
+        "scale": 2,
+        "flip": false
+      }
+    },
+    "plan": {
+      "idle": {
+        "scale": 1.5,
+        "flip": false
+      },
+      "work": {
+        "scale": 1.63,
+        "flip": false
+      }
+    }
+  }
+}
