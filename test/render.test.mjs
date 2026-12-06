@@ -684,21 +684,32 @@ test('uploads are never rewritten; the transform lives in theme.json', async () 
     assert.ok(positionImage, 'position editor shows the sprite')
     assert.equal(positionImage.style.transformOrigin, '50% 100%')
 
-    // Arrow keys nudge the focused character: 0.5 % a press, Shift 2 %.
+    // One row of nudge buttons moves the selected character: 0.5 % a press,
+    // Shift 2 %. The first station is selected by default.
     const positionNpc = doc.querySelector('.dsi-position-npc')
     assert.equal(positionNpc.getAttribute('tabindex'), '0', 'characters are focusable')
-    const press = async (key, shiftKey = false) => {
+    assert.equal(positionNpc.getAttribute('aria-pressed'), 'true', 'the first station starts selected')
+    const nudgeButtons = [...doc.querySelectorAll('.dsi-nudge-btn')]
+    assert.deepEqual(nudgeButtons.map((node) => node.textContent), ['←', '↑', '↓', '→'])
+    const nudge = async (label, modifiers = {}) => {
+      const button = [...doc.querySelectorAll('.dsi-nudge-btn')].find((node) => node.textContent === label)
       await act(async () => {
-        positionNpc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, shiftKey, bubbles: true }))
+        button.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, ...modifiers }))
       })
     }
-    await press('ArrowRight')
-    await press('ArrowRight')
-    await press('ArrowRight')
-    await press('ArrowUp')
-    await press('ArrowUp')
-    await press('ArrowRight', true)
+    await nudge('→')
+    await nudge('→')
+    await nudge('→')
+    await nudge('↑')
+    await nudge('↑')
+    await nudge('→', { shiftKey: true })
     assert.equal(positionNpc.style.left, '10.5%', 'the sprite moved on screen')
+
+    const secondNpc = doc.querySelectorAll('.dsi-position-npc')[1]
+    await act(async () => {
+      secondNpc.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 }))
+    })
+    assert.equal(secondNpc.getAttribute('aria-pressed'), 'true', 'clicking a station selects it')
 
     const scale = doc.querySelectorAll('.dsi-theme-editor .dsi-scale')[0]
     const flip = doc.querySelectorAll('.dsi-theme-editor .dsi-flip')[0]

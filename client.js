@@ -36,7 +36,11 @@ window.__ModuleLoader__.load({
       themeWork: '干活',
       themeHead: '头像',
       themePositions: '人物位置',
-      themeDrag: '拖动人物调整站位，选中后可用方向键微移（Shift 2%、Alt 0.1%）',
+      themeDrag: '拖动人物调整站位；点选角色后用 ← ↑ ↓ → 微调（Shift 2%、Alt 0.1%）',
+      themeNudgeLeft: '左移',
+      themeNudgeRight: '右移',
+      themeNudgeUp: '上移',
+      themeNudgeDown: '下移',
       themeScale: '缩放',
       themeFlip: '反转',
       themeBakeHint: '缩放和反转按「空闲 / 干活」分别保存到 theme.json，运行时应用，不改写图片、也不会裁掉角色。',
@@ -99,7 +103,11 @@ window.__ModuleLoader__.load({
       themeWork: 'Working',
       themeHead: 'Avatar',
       themePositions: 'Positions',
-      themeDrag: 'Drag a character to move it, or focus it and nudge with the arrow keys (Shift 2%, Alt 0.1%)',
+      themeDrag: 'Drag a character to move it; select one and use ← ↑ ↓ → to nudge (Shift 2%, Alt 0.1%)',
+      themeNudgeLeft: 'Move left',
+      themeNudgeRight: 'Move right',
+      themeNudgeUp: 'Move up',
+      themeNudgeDown: 'Move down',
       themeScale: 'Scale',
       themeFlip: 'Flip',
       themeBakeHint: 'Scale and flip are saved per idle/work image in theme.json and applied at runtime — the images are not rewritten, and nobody gets cropped.',
@@ -239,6 +247,10 @@ window.__ModuleLoader__.load({
 .dsi-position-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
 .dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;cursor:grab;touch-action:none;border-radius:6px}
 .dsi-position-npc:focus-visible{outline:2px solid var(--dsw-alias-brand-primary, #4f7cff);outline-offset:2px}
+.dsi-position-npc.is-selected{outline:2px solid var(--dsw-alias-brand-primary, #4f7cff);outline-offset:2px}
+.dsi-nudge{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dsi-nudge-keys{display:inline-flex;gap:4px;margin-left:auto}
+.dsi-nudge-btn{width:28px;padding:2px 0;text-align:center;font-size:12px;line-height:16px}
 .dsi-position-npc img{height:100%;width:auto;display:block;pointer-events:none;transform-origin:50% 100%}
 .dsi-position-fallback{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:999px;border:1px dashed currentColor;font-size:10px;opacity:.7}
 .dsi-theme-error{color:var(--dsw-alias-state-error-primary, #d34b4b);font-size:12px}
@@ -1533,13 +1545,14 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function PositionEditor({ scene, images, slots, mode, aspect, tr, onChange, npc }) {
+    function PositionEditor({ scene, images, slots, mode, aspect, tr, onChange, npc, selected, onSelect, onNudgeKey }) {
       const frameRef = useRef(null)
       const drag = (event, tone) => {
         if (!frameRef.current) return
         event.preventDefault()
         const rect = frameRef.current.getBoundingClientRect()
         const move = (pointer) => {
+          if (!rect.width || !rect.height) return
           const left = Math.max(2, Math.min(98, ((pointer.clientX - rect.left) / rect.width) * 100))
           const bottom = Math.max(0, Math.min(70, ((rect.bottom - pointer.clientY) / rect.height) * 100))
           onChange(tone, { left: Math.round(left * 10) / 10, bottom: Math.round(bottom * 10) / 10 })
@@ -1551,24 +1564,6 @@ window.__ModuleLoader__.load({
         window.addEventListener('pointermove', move)
         window.addEventListener('pointerup', up)
         move(event)
-      }
-      // Arrow keys nudge the focused character: 0.5 % per press, Shift 2 %,
-      // Alt 0.1 % for the last few tenths.
-      const nudge = (event, tone) => {
-        const step = event.shiftKey ? 2 : event.altKey ? 0.1 : 0.5
-        const slot = slots[mode][tone] || slots.idle[tone]
-        let left = slot.left
-        let bottom = slot.bottom
-        if (event.key === 'ArrowLeft') left -= step
-        else if (event.key === 'ArrowRight') left += step
-        else if (event.key === 'ArrowUp') bottom += step
-        else if (event.key === 'ArrowDown') bottom -= step
-        else return
-        event.preventDefault()
-        onChange(tone, {
-          left: Math.round(Math.max(2, Math.min(98, left)) * 10) / 10,
-          bottom: Math.round(Math.max(0, Math.min(70, bottom)) * 10) / 10,
-        })
       }
       return h('div', {
         ref: frameRef,
@@ -1582,13 +1577,22 @@ window.__ModuleLoader__.load({
           const url = images[tone]
           return h('span', {
             key: tone,
-            className: 'dsi-position-npc',
+            className: 'dsi-position-npc' + (selected === tone ? ' is-selected' : ''),
             tabIndex: 0,
             role: 'button',
+            'aria-pressed': selected === tone ? 'true' : 'false',
             'aria-label': tr('station.' + tone) + ' · ' + tr('themeDrag'),
             style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
-            onPointerDown: (event) => drag(event, tone),
-            onKeyDown: (event) => nudge(event, tone),
+            onPointerDown: (event) => {
+              if (typeof onSelect === 'function') onSelect(tone)
+              drag(event, tone)
+            },
+            onFocus: () => {
+              if (typeof onSelect === 'function') onSelect(tone)
+            },
+            onKeyDown: (event) => {
+              if (typeof onNudgeKey === 'function') onNudgeKey(tone, event)
+            },
             title: tr('station.' + tone),
           }, url
             ? h('img', {
@@ -1625,6 +1629,7 @@ window.__ModuleLoader__.load({
       }))
       const [urls, setUrls] = useState(() => ({ ...((initial && initial.urls) || {}) }))
       const [mode, setMode] = useState('idle')
+      const [selected, setSelected] = useState(NPC_TONES[0])
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
       const [demo, setDemo] = useState(false)
@@ -1664,6 +1669,33 @@ window.__ModuleLoader__.load({
           }
           slots[mode][tone] = { ...slots[mode][tone], ...slot }
           return { ...current, slots }
+        })
+      }
+
+      const nudgeStep = (event) => (event && event.shiftKey ? 2 : event && event.altKey ? 0.1 : 0.5)
+      const nudgeBy = (dx, dy, event) => {
+        const slot = draft.slots[mode][selected] || draft.slots.idle[selected]
+        const step = nudgeStep(event)
+        move(selected, {
+          left: Math.round(Math.max(2, Math.min(98, slot.left + dx * step)) * 10) / 10,
+          bottom: Math.round(Math.max(0, Math.min(70, slot.bottom + dy * step)) * 10) / 10,
+        })
+      }
+      const nudgeKey = (tone, event) => {
+        const delta = {
+          ArrowLeft: [-1, 0],
+          ArrowRight: [1, 0],
+          ArrowUp: [0, 1],
+          ArrowDown: [0, -1],
+        }[event.key]
+        if (!delta) return
+        event.preventDefault()
+        setSelected(tone)
+        const slot = draft.slots[mode][tone] || draft.slots.idle[tone]
+        const step = nudgeStep(event)
+        move(tone, {
+          left: Math.round(Math.max(2, Math.min(98, slot.left + delta[0] * step)) * 10) / 10,
+          bottom: Math.round(Math.max(0, Math.min(70, slot.bottom + delta[1] * step)) * 10) / 10,
         })
       }
 
@@ -1825,8 +1857,43 @@ window.__ModuleLoader__.load({
             tr,
             onChange: move,
             npc: draft.npc,
+            selected,
+            onSelect: setSelected,
+            onNudgeKey: nudgeKey,
           }),
-          h('span', { className: 'dsi-hint' }, tr('themeDrag')),
+          h('div', { className: 'dsi-nudge' },
+            h('span', { className: 'dsi-hint' }, tr('themeDrag')),
+            h('span', { className: 'dsi-nudge-keys' },
+              h('button', {
+                type: 'button',
+                className: 'dsi-btn dsi-nudge-btn',
+                title: tr('themeNudgeLeft'),
+                'aria-label': tr('station.' + selected) + ' · ' + tr('themeNudgeLeft'),
+                onClick: (event) => nudgeBy(-1, 0, event),
+              }, '←'),
+              h('button', {
+                type: 'button',
+                className: 'dsi-btn dsi-nudge-btn',
+                title: tr('themeNudgeUp'),
+                'aria-label': tr('station.' + selected) + ' · ' + tr('themeNudgeUp'),
+                onClick: (event) => nudgeBy(0, 1, event),
+              }, '↑'),
+              h('button', {
+                type: 'button',
+                className: 'dsi-btn dsi-nudge-btn',
+                title: tr('themeNudgeDown'),
+                'aria-label': tr('station.' + selected) + ' · ' + tr('themeNudgeDown'),
+                onClick: (event) => nudgeBy(0, -1, event),
+              }, '↓'),
+              h('button', {
+                type: 'button',
+                className: 'dsi-btn dsi-nudge-btn',
+                title: tr('themeNudgeRight'),
+                'aria-label': tr('station.' + selected) + ' · ' + tr('themeNudgeRight'),
+                onClick: (event) => nudgeBy(1, 0, event),
+              }, '→'),
+            ),
+          ),
         ),
         h('span', { className: 'dsi-hint' }, tr('themeStations') + ' · ' + tr(mode === 'idle' ? 'themeIdle' : 'themeWork')),
         h('div', { className: 'dsi-tone-grid' },
