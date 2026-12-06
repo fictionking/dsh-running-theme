@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
       themeDrag: '拖动人物调整站位',
       themeScale: '缩放',
       themeFlip: '反转',
-      themeBakeHint: '缩放和反转按「空闲 / 干活」分别保存：静态图会直接写进图片（放大后超出画布的部分会被裁掉），动图保留动画、改为运行时应用。',
+      themeBakeHint: '缩放和反转按「空闲 / 干活」分别保存到 theme.json，运行时应用，不改写图片、也不会裁掉角色。',
       themeStations: '角色图',
       themeNoScene: '还没上传背景图',
       themeLocal: '本地主题',
@@ -102,7 +102,7 @@ window.__ModuleLoader__.load({
       themeDrag: 'Drag a character to move it',
       themeScale: 'Scale',
       themeFlip: 'Flip',
-      themeBakeHint: 'Scale and flip are stored per idle/work image: still images are baked (anything outside the canvas is clipped), animated ones keep their frames and get the transform at runtime.',
+      themeBakeHint: 'Scale and flip are saved per idle/work image in theme.json and applied at runtime — the images are not rewritten, and nobody gets cropped.',
       themeStations: 'Station art',
       themeNoScene: 'No background yet',
       themeLocal: 'Local',
@@ -208,7 +208,7 @@ window.__ModuleLoader__.load({
 .dsi-theme-preview{position:relative;width:100%;overflow:hidden;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px;background:var(--dsw-alias-bg-layer-1, rgba(128,128,128,.05))}
 .dsi-theme-preview.is-compact{pointer-events:none}
 .dsi-theme-preview-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
-.dsi-theme-preview-npc{position:absolute;transform:translateX(-50%);overflow:hidden;pointer-events:none;line-height:0}
+.dsi-theme-preview-npc{position:absolute;transform:translateX(-50%);pointer-events:none;line-height:0}
 .dsi-theme-preview-npc img{display:block;height:100%;width:auto;transform-origin:50% 100%}
 .dsi-theme-preview-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.4}
 .dsi-theme-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:10px}
@@ -237,7 +237,7 @@ window.__ModuleLoader__.load({
 .dsi-pos-tabs{display:flex;gap:6px}
 .dsi-position{position:relative;width:100%;overflow:hidden;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px;background:var(--dsw-alias-bg-layer-1, rgba(128,128,128,.05));touch-action:none}
 .dsi-position-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
-.dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;overflow:hidden;cursor:grab;touch-action:none}
+.dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;cursor:grab;touch-action:none}
 .dsi-position-npc img{height:100%;width:auto;display:block;pointer-events:none;transform-origin:50% 100%}
 .dsi-position-fallback{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:999px;border:1px dashed currentColor;font-size:10px;opacity:.7}
 .dsi-theme-error{color:var(--dsw-alias-state-error-primary, #d34b4b);font-size:12px}
@@ -246,7 +246,6 @@ window.__ModuleLoader__.load({
 .dsi-scene-npc{position:absolute;transform:translateX(-50%);aspect-ratio:1;display:flex;align-items:flex-end;justify-content:center}
 .dsi-scene-npc::after{content:'';position:absolute;left:50%;bottom:1px;width:56%;height:7%;transform:translateX(-50%);border-radius:50%;background:rgba(20,16,24,.16);filter:blur(1px);pointer-events:none}
 .dsi-scene-npc[data-active='true']{transform:translateX(-50%)}
-.dsi-scene-frame{height:100%;display:flex;align-items:flex-end;overflow:hidden;pointer-events:none}
 .dsi-scene-img{height:100%;width:auto;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none;transform-origin:50% 100%}
 .dsi-think-avatar{width:16px;height:16px;border-radius:50%;display:block;flex:none}
 .dsi-process-avatar{width:100%;height:100%;border-radius:50%;display:block;object-fit:contain}
@@ -713,69 +712,6 @@ window.__ModuleLoader__.load({
       })
     }
 
-    /** Fetch an image the user did not re-pick, so it can be transformed too. */
-    async function imageBlob(url) {
-      if (!url) return null
-      try {
-        const response = await fetch(url, { cache: 'no-store' })
-        if (!response.ok) return null
-        return await response.blob()
-      } catch {
-        return null
-      }
-    }
-
-    /**
-     * Bake a per-station scale / mirror into the bitmap: the canvas keeps its
-     * size, the content is scaled around the bottom centre and whatever leaves
-     * the canvas is clipped. Head avatars only mirror — scaling them would crop
-     * the circle.
-     */
-    async function bakeNpcImage(blob, npc) {
-      const scale = Math.min(3, Math.max(0.3, Number(npc.scale) || 1))
-      const flip = npc.flip === true
-      if (scale === 1 && !flip) return blob
-      if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') return blob
-      try {
-        const bitmap = await createImageBitmap(blob)
-        const canvas = document.createElement('canvas')
-        canvas.width = bitmap.width
-        canvas.height = bitmap.height
-        const context = canvas.getContext('2d')
-        if (context === null) return blob
-        context.translate(canvas.width / 2, canvas.height)
-        context.scale(flip ? -scale : scale, scale)
-        context.drawImage(bitmap, -canvas.width / 2, -canvas.height)
-        const baked = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.92))
-        return baked || blob
-      } catch {
-        return blob
-      }
-    }
-
-    /** An animated WebP cannot be re-encoded from a canvas without losing frames. */
-    async function isAnimatedWebp(blob) {
-      if (!blob || blob.type !== 'image/webp' || typeof blob.slice !== 'function') return false
-      try {
-        const head = blob.slice(0, 64)
-        const buffer = typeof head.arrayBuffer === 'function'
-          ? await head.arrayBuffer()
-          : await new Promise((resolve, reject) => {
-            const reader = new FileReader()
-            reader.onload = () => resolve(reader.result)
-            reader.onerror = () => reject(reader.error)
-            reader.readAsArrayBuffer(head)
-          })
-        const bytes = new Uint8Array(buffer)
-        for (let index = 0; index <= bytes.length - 4; index += 1) {
-          if (bytes[index] === 0x41 && bytes[index + 1] === 0x4e && bytes[index + 2] === 0x49 && bytes[index + 3] === 0x4d) return true
-        }
-        return false
-      } catch {
-        return false
-      }
-    }
-
     async function webpBlob(blob) {
       if (!blob || blob.type === 'image/webp') return blob
       if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') return blob
@@ -1222,16 +1158,15 @@ window.__ModuleLoader__.load({
       const work = themeImage(theme, 'work', tone)
       const url = active && work ? work : themeImage(theme, 'idle', tone)
       if (url && !failed) {
-        return h('span', { className: 'dsi-scene-frame' },
-          h('img', {
-            className: 'dsi-scene-img',
-            src: url,
-            alt: '',
-            draggable: false,
-            decoding: 'async',
-            style: { transform: npcTransform(themeNpc(theme, tone, phase), false) },
-            onError: () => setFailed(true),
-          }))
+        return h('img', {
+          className: 'dsi-scene-img',
+          src: url,
+          alt: '',
+          draggable: false,
+          decoding: 'async',
+          style: { transform: npcTransform(themeNpc(theme, tone, phase), false), transformOrigin: '50% 100%' },
+          onError: () => setFailed(true),
+        })
       }
       return h(SpriteFallback, { tone, size: 44 })
     }
@@ -1746,20 +1681,16 @@ window.__ModuleLoader__.load({
           // manifest fields: the saved theme is just scenes, sprites and heads.
           // Images the user did not re-pick are fetched back so the transform
           // also applies when only the slider moved.
+          // Scale and mirror never touch the bitmaps: redrawing inside the same
+          // canvas would crop whatever grows past the edge. The renderer applies
+          // them per phase, so enlarging keeps the whole character.
           const npc = {}
           for (const tone of NPC_TONES) {
             for (const phase of ['idle', 'work']) {
               const config = (draft.npc[tone] && draft.npc[tone][phase]) || { scale: 1, flip: false }
-              if ((Number(config.scale) || 1) === 1 && config.flip !== true) continue
-              const key = tone + '.' + phase
-              const source = files[key] || await imageBlob(urls[key])
-              if (!source) continue
-              if (await isAnimatedWebp(source)) {
-                // Keep every frame; the renderer applies the transform instead.
-                npc[tone] = { ...(npc[tone] || {}), [phase]: { scale: config.scale, flip: config.flip === true } }
-                continue
-              }
-              files[key] = await bakeNpcImage(source, config)
+              const scale = Math.min(3, Math.max(0.3, Number(config.scale) || 1))
+              if (scale === 1 && config.flip !== true) continue
+              npc[tone] = { ...(npc[tone] || {}), [phase]: { scale, flip: config.flip === true } }
             }
           }
           const id = editId || 'user-' + Date.now()

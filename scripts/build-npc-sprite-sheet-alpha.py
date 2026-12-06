@@ -26,7 +26,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("video")
     ap.add_argument("out_dir")
-    ap.add_argument("label", choices=["idle", "work"])
+    ap.add_argument("label", help="子目录名，例如 idle / work / work2")
     ap.add_argument("--columns", type=int, default=12)
     ap.add_argument("--every", type=int, default=2)
     ap.add_argument("--scale", type=float, default=0.8)

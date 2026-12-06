@@ -371,7 +371,7 @@ test('live banner paints the town scene without labels', async () => {
     assert.ok(host.querySelector('.dsi-scene'), 'scene replaces the pill row')
     const background = host.querySelector('.dsi-scene-bg')
     assert.ok(background)
-    assert.ok(host.querySelector('.dsi-scene-frame .dsi-scene-img'), 'sprites sit in a clipping frame')
+    assert.ok(host.querySelector('.dsi-scene-npc .dsi-scene-img'), 'sprites render as plain images')
     assert.match(background.getAttribute('src'), /scene\.webp$/)
     assert.equal(host.querySelectorAll('.dsi-scene-npc').length, 8)
     assert.equal(host.querySelectorAll('.dsi-station').length, 0, 'no labels in the scene')
@@ -523,7 +523,10 @@ test('saving a new theme sends the picked scene and webp asset paths', async () 
     assert.ok(posted.files.scene, 'the picked scene is uploaded')
     assert.equal(posted.manifest.assets.head, 'heads/{tone}.webp')
     assert.equal(posted.manifest.assets.idle, 'idle/{tone}.webp')
-    assert.equal(posted.manifest.npc, undefined, 'scale and flip are baked, not persisted')
+    assert.deepEqual(posted.manifest.npc, {
+      think: { idle: { scale: 1.2, flip: true }, work: { scale: 0.8, flip: true } },
+    }, 'transforms go to theme.json per phase')
+    assert.equal(posted.files['think.idle'], undefined, 'images are not rewritten')
 
     await act(async () => { root.unmount() })
   } finally {
@@ -616,7 +619,7 @@ test('theme preview mirrors horizontally without flipping vertically', async () 
   }
 })
 
-test('animated sprites keep their frames and carry the transform in theme.json', async () => {
+test('uploads are never rewritten; the transform lives in theme.json', async () => {
   const registrations = await loadBundle({ assets: true })
   const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
@@ -668,7 +671,7 @@ test('animated sprites keep their frames and carry the transform in theme.json',
     const scene = new dom.window.File([new Uint8Array([1, 2, 3])], 'scene.webp', { type: 'image/webp' })
     await act(async () => { Simulate.change(sceneInput, { target: { files: [scene] } }) })
 
-    // A WebP whose header carries the ANIM chunk, i.e. an animated sprite.
+    // An animated sprite: every frame must survive the save.
     const animatedBytes = new Uint8Array(64)
     animatedBytes.set([0x52, 0x49, 0x46, 0x46], 0)
     animatedBytes.set([0x41, 0x4e, 0x49, 0x4d], 20)
@@ -694,7 +697,7 @@ test('animated sprites keep their frames and carry the transform in theme.json',
 
     assert.ok(posted, 'theme was posted')
     assert.deepEqual(posted.manifest.npc, { think: { idle: { scale: 1.2, flip: true } } })
-    assert.ok(posted.files['think.idle'], 'the animated sprite is uploaded as-is')
+    assert.ok(posted.files['think.idle'], 'the sprite is uploaded as-is')
     const uploaded = Buffer.from(posted.files['think.idle'], 'base64')
     assert.equal(uploaded.length, 64, 'every frame is kept')
     assert.equal(uploaded[20], 0x41, 'the ANIM chunk is untouched')
