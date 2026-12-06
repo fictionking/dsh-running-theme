@@ -20,7 +20,7 @@
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/deploy.mjs` | `npm pack` → 装到 `~/.dsh/plugins/...` → 重指 profile |
 | `scripts/preview.mjs` | 生成 `out/preview*.html`（可用无头 Chrome 截图） |
-| `scripts/build-preview-webp.py` | 合成 README 的演示动画 |
+| `scripts/build-preview-webp.py` | 合成 README 的演示动画（`--theme` 选主题；按素材实际帧率、宽高比与 `npc` 缩放/镜像绘制） |
 | `scripts/build-npc-*.py` | 从九宫格视频/静图切 NPC 素材（idle、work、头像） |
 
 ## 插槽注册

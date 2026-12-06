@@ -7,6 +7,9 @@ idle to work while the others stay idle. Frames are composited from the
 real theme assets and the real `slots` in theme.json, so the result is the
 same picture as the preview panel on the plugin page -- only faster: the
 page spends 4 s per phase, this clip spends 0.8 s so the loop stays short.
+Each theme's own sprite frame rate, aspect ratio and per-station `npc`
+scale/mirror from theme.json are applied, so office and cozy-town both match
+what the renderer draws.
 
 Usage:
   python3 scripts/build-preview-webp.py [--theme assets/themes/cozy-town]
@@ -24,7 +27,7 @@ import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 TONES = ['think', 'shell', 'read', 'write', 'search', 'web', 'agent', 'plan']
 TONES_LABEL = {
@@ -37,7 +40,7 @@ TONES_LABEL = {
     'agent': '代理',
     'plan': '计划',
 }
-SPRITE_MS = 200
+DEFAULT_SPRITE_MS = 200
 LABELS = {'idle': '空闲', 'work': '干活'}
 FONT_CANDIDATES = [
     '/System/Library/Fonts/Hiragino Sans GB.ttc',
@@ -76,6 +79,23 @@ def composite(base, sprite, box):
     )
     base.paste(patch, (left, top))
     return base
+
+
+def frame_durations(path):
+    """Return the ANMF frame durations (ms) of a WebP, empty when it is static."""
+    data = Path(path).read_bytes()
+    if data[:4] != b'RIFF' or data[8:12] != b'WEBP':
+        return []
+    pos = 12
+    durations = []
+    while pos + 8 <= len(data):
+        fourcc = data[pos:pos + 4]
+        size = int.from_bytes(data[pos + 4:pos + 8], 'little')
+        body = data[pos + 8:pos + 8 + size]
+        if fourcc == b'ANMF' and len(body) >= 15:
+            durations.append(int.from_bytes(body[12:15], 'little'))
+        pos += 8 + size + (size & 1)
+    return durations
 
 
 def load_frames(path):
@@ -131,6 +151,15 @@ def draw_label(size, text):
     return layer
 
 
+def sprite_tick(theme_dir, template):
+    """Frame interval of the idle sprites (5 fps for cozy-town, 12 for office)."""
+    durations = frame_durations(theme_dir / template.format(tone='think'))
+    values = sorted(set(durations))
+    if not values:
+        return DEFAULT_SPRITE_MS
+    return values[len(values) // 2]
+
+
 def build(theme_dir, out_path, width, phase_ms, quality, alpha_quality=100):
     theme_dir = Path(theme_dir)
     manifest = json.loads((theme_dir / 'theme.json').read_text('utf-8'))
@@ -152,31 +181,46 @@ def build(theme_dir, out_path, width, phase_ms, quality, alpha_quality=100):
             raise KeyError(f'theme.json has no slot for {tone}')
         return row
 
-    if phase_ms % SPRITE_MS:
-        sys.exit(f'--phase-ms must be a multiple of {SPRITE_MS}')
+    tick = sprite_tick(theme_dir, idle_tpl)
+    # Play each phase for a whole number of sprite frames so the loops stay smooth.
+    phase_ms = max(tick * 2, round(phase_ms / tick) * tick)
 
     # Pre-scale every sprite frame once; pasting is what the loop repeats.
+    # Keep each sprite's own aspect ratio and apply the theme's per-station
+    # scale / mirror, exactly like the renderer does at runtime.
+    npc_map = manifest.get('npc') or {}
+
+    def npc_for(tone, phase):
+        row = npc_map.get(tone) or {}
+        config = row.get(phase) or row or {}
+        scale = float(config.get('scale') or 1)
+        return max(0.3, min(3.0, scale)), config.get('flip') is True
+
     prepared = {}
     for tone in TONES:
         for phase, template in (('idle', idle_tpl), ('work', work_tpl)):
-            size = max(1, round(height * slot_for(tone, phase)['height'] / 100.0))
-            prepared[(tone, phase)] = [
-                resize_rgba(frame, (size, size))
-                for frame in sprite_for(theme_dir, template, tone)
-            ]
+            base_height = max(1, round(height * slot_for(tone, phase)['height'] / 100.0))
+            scale, flip = npc_for(tone, phase)
+            sprite_height = max(1, round(base_height * scale))
+            frames = []
+            for frame in sprite_for(theme_dir, template, tone):
+                sprite_width = max(1, round(sprite_height * frame.width / frame.height))
+                scaled = resize_rgba(frame, (sprite_width, sprite_height))
+                frames.append(ImageOps.mirror(scaled) if flip else scaled)
+            prepared[(tone, phase)] = frames
 
     steps = len(TONES) * 2
     total_ms = steps * phase_ms
-    count = total_ms // SPRITE_MS
+    count = total_ms // tick
     frames = []
     for index in range(count):
-        t = index * SPRITE_MS
+        t = index * tick
         step = t // phase_ms
         tone = TONES[(step // 2) % len(TONES)]
         phase = 'work' if step % 2 else 'idle'
         frame = Image.new('RGBA', (width, height), (0, 0, 0, 0))
         frame.alpha_composite(backdrop)
-        sprite_index = index % 10
+        sprite_index = index
         for other in TONES:
             other_phase = 'work' if (other == tone and phase == 'work') else 'idle'
             slot = slot_for(other, other_phase)
@@ -196,7 +240,7 @@ def build(theme_dir, out_path, width, phase_ms, quality, alpha_quality=100):
         'WEBP',
         save_all=True,
         append_images=frames[1:],
-        duration=SPRITE_MS,
+        duration=tick,
         loop=0,
         quality=quality,
         alpha_quality=alpha_quality,
