@@ -16,7 +16,7 @@
 | `client.js` | 全部 UI、插槽注册与 DOM 装饰（约 2000 行，单文件） |
 | `locale/{zh,en}.json` | 插件管理页的标题与描述 |
 | `icon.svg` / `assets/icon-180.png` | 插件图标 / 市场卡片位图 |
-| `test/render.test.mjs` | 13 条 DOM/SSR 断言 |
+| `test/render.test.mjs` | 14 条 DOM/SSR 断言 |
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/deploy.mjs` | `npm pack` → 装到 `~/.dsh/plugins/...` → 重指 profile |
 | `scripts/preview.mjs` | 生成 `out/preview*.html`（可用无头 Chrome 截图） |
@@ -96,7 +96,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 
 - 首页：当前主题预览 + 更换 / 新建；更换列表里点卡片即启用；打开页面时 `refreshThemes()` 重拉一次 registry。
 - 新建/编辑在浮层里：选择主题是单列大预览；演示 `useThemeDemo` 每 4000ms 切一个工位（idle → work，正好播完 2 轮 2 秒动画），编辑器里点「演示」才播草稿。
-- 每个 NPC 行末有缩放（数字输入，原生上下箭头，1% 一步）和左右反转（⇋）两个控件，作用于**当前「空闲 / 干活」分页**——两张图各有独立的值。编辑器里用 CSS transform 实时预览（预览框会裁掉溢出的部分），**保存时用 canvas 把效果烘焙进对应的图片本身**——画布尺寸不变、以脚底中心缩放，超出画布的部分裁掉。头像不做变换（它是列表里的圆形小像，跟随的是同一张图）。所以保存出来的主题只有背景 + 8 组图片，没有额外的 manifest 字段。
+- 每个 NPC 行末有缩放（数字输入，原生上下箭头，1% 一步）和左右反转（⇋）两个控件，作用于**当前「空闲 / 干活」分页**——两张图各有独立的值。编辑器里用 CSS transform 实时预览（预览框会裁掉溢出的部分），**保存时用 canvas 把效果烘焙进对应的图片本身**——画布尺寸不变、以脚底中心缩放，超出画布的部分裁掉。动图（WebP 带 `ANIM` 块）不能这样烘焙，否则只剩第一帧：这类图原样上传，变换写进 `theme.json` 的 `npc` 字段，由渲染时应用。头像不做变换（它是列表里的圆形小像，跟随的是同一张图）。所以保存出来的主题只有背景 + 8 组图片，没有额外的 manifest 字段。
 - 保存：客户端把图片统一转 WebP（动图原样保留）后 base64 上传，Host 写到 `~/.dsh/inline-studio/themes/user-<timestamp>/`。
 
 ## 素材与动画

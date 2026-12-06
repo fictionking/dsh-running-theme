@@ -614,3 +614,96 @@ test('theme preview mirrors horizontally without flipping vertically', async () 
     else Object.defineProperty(globalThis, 'navigator', previous.navigator)
   }
 })
+
+test('animated sprites keep their frames and carry the transform in theme.json', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    fetch: globalThis.fetch,
+    url: globalThis.URL,
+    image: globalThis.Image,
+    fileReader: globalThis.FileReader,
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  dom.window.URL.createObjectURL = () => 'blob:preview'
+  dom.window.URL.revokeObjectURL = () => {}
+  globalThis.URL = dom.window.URL
+  globalThis.Image = dom.window.Image
+  globalThis.FileReader = dom.window.FileReader
+
+  let posted = null
+  globalThis.fetch = async (url, options = {}) => {
+    if (options.method === 'POST') posted = JSON.parse(options.body)
+    return { ok: true, json: async () => ({ rev: 5, active: 'cozy-town', themes: {} }) }
+  }
+
+  try {
+    const doc = dom.window.document
+    const container = doc.createElement('div')
+    doc.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(React.createElement(Studio, { view: 'page', t }))
+    })
+
+    const click = async (element) => {
+      await act(async () => {
+        element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      })
+    }
+    const button = (label) => [...doc.querySelectorAll('button')].find((node) => node.textContent === label)
+    await click(button('新建主题'))
+
+    const name = doc.querySelector('.dsi-theme-editor input.dsi-input')
+    await act(async () => { Simulate.change(name, { target: { value: '动图主题' } }) })
+    const sceneInput = doc.querySelector('.dsi-theme-editor input[type=file]')
+    const scene = new dom.window.File([new Uint8Array([1, 2, 3])], 'scene.webp', { type: 'image/webp' })
+    await act(async () => { Simulate.change(sceneInput, { target: { files: [scene] } }) })
+
+    // A WebP whose header carries the ANIM chunk, i.e. an animated sprite.
+    const animatedBytes = new Uint8Array(64)
+    animatedBytes.set([0x52, 0x49, 0x46, 0x46], 0)
+    animatedBytes.set([0x41, 0x4e, 0x49, 0x4d], 20)
+    const idleFile = new dom.window.File([animatedBytes], 'think.webp', { type: 'image/webp' })
+    const idleInput = doc.querySelectorAll('.dsi-theme-editor .dsi-tone-row')[0].querySelectorAll('input[type=file]')[0]
+    await act(async () => { Simulate.change(idleInput, { target: { files: [idleFile] } }) })
+
+    const scale = doc.querySelectorAll('.dsi-theme-editor .dsi-scale')[0]
+    const flip = doc.querySelectorAll('.dsi-theme-editor .dsi-flip')[0]
+    await act(async () => { Simulate.change(scale, { target: { value: '1.2' } }) })
+    await click(flip)
+
+    const save = [...doc.querySelectorAll('button')].find((node) => node.textContent === 'themeSave')
+    await act(async () => {
+      save.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    assert.ok(posted, 'theme was posted')
+    assert.deepEqual(posted.manifest.npc, { think: { idle: { scale: 1.2, flip: true } } })
+    assert.ok(posted.files['think.idle'], 'the animated sprite is uploaded as-is')
+    const uploaded = Buffer.from(posted.files['think.idle'], 'base64')
+    assert.equal(uploaded.length, 64, 'every frame is kept')
+    assert.equal(uploaded[20], 0x41, 'the ANIM chunk is untouched')
+
+    await act(async () => { root.unmount() })
+  } finally {
+    dom.window.URL.createObjectURL = undefined
+    dom.window.URL.revokeObjectURL = undefined
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    globalThis.fetch = previous.fetch
+    globalThis.URL = previous.url
+    globalThis.Image = previous.image
+    globalThis.FileReader = previous.fileReader
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
+})

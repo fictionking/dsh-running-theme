@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
       themeDrag: '拖动人物调整站位',
       themeScale: '缩放',
       themeFlip: '反转',
-      themeBakeHint: '缩放和反转按「空闲 / 干活」分别保存，并直接写进对应的图片；放大后超出画布的部分会被裁掉。',
+      themeBakeHint: '缩放和反转按「空闲 / 干活」分别保存：静态图会直接写进图片（放大后超出画布的部分会被裁掉），动图保留动画、改为运行时应用。',
       themeStations: '角色图',
       themeNoScene: '还没上传背景图',
       themeLocal: '本地主题',
@@ -102,7 +102,7 @@ window.__ModuleLoader__.load({
       themeDrag: 'Drag a character to move it',
       themeScale: 'Scale',
       themeFlip: 'Flip',
-      themeBakeHint: 'Scale and flip are stored per idle/work image and baked into that image; anything outside the canvas after enlarging is clipped.',
+      themeBakeHint: 'Scale and flip are stored per idle/work image: still images are baked (anything outside the canvas is clipped), animated ones keep their frames and get the transform at runtime.',
       themeStations: 'Station art',
       themeNoScene: 'No background yet',
       themeLocal: 'Local',
@@ -749,6 +749,29 @@ window.__ModuleLoader__.load({
         return baked || blob
       } catch {
         return blob
+      }
+    }
+
+    /** An animated WebP cannot be re-encoded from a canvas without losing frames. */
+    async function isAnimatedWebp(blob) {
+      if (!blob || blob.type !== 'image/webp' || typeof blob.slice !== 'function') return false
+      try {
+        const head = blob.slice(0, 64)
+        const buffer = typeof head.arrayBuffer === 'function'
+          ? await head.arrayBuffer()
+          : await new Promise((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(reader.result)
+            reader.onerror = () => reject(reader.error)
+            reader.readAsArrayBuffer(head)
+          })
+        const bytes = new Uint8Array(buffer)
+        for (let index = 0; index <= bytes.length - 4; index += 1) {
+          if (bytes[index] === 0x41 && bytes[index + 1] === 0x4e && bytes[index + 2] === 0x49 && bytes[index + 3] === 0x4d) return true
+        }
+        return false
+      } catch {
+        return false
       }
     }
 
@@ -1718,14 +1741,20 @@ window.__ModuleLoader__.load({
           // manifest fields: the saved theme is just scenes, sprites and heads.
           // Images the user did not re-pick are fetched back so the transform
           // also applies when only the slider moved.
+          const npc = {}
           for (const tone of NPC_TONES) {
             for (const phase of ['idle', 'work']) {
-              const npc = (draft.npc[tone] && draft.npc[tone][phase]) || { scale: 1, flip: false }
-              if ((Number(npc.scale) || 1) === 1 && npc.flip !== true) continue
+              const config = (draft.npc[tone] && draft.npc[tone][phase]) || { scale: 1, flip: false }
+              if ((Number(config.scale) || 1) === 1 && config.flip !== true) continue
               const key = tone + '.' + phase
               const source = files[key] || await imageBlob(urls[key])
               if (!source) continue
-              files[key] = await bakeNpcImage(source, npc)
+              if (await isAnimatedWebp(source)) {
+                // Keep every frame; the renderer applies the transform instead.
+                npc[tone] = { ...(npc[tone] || {}), [phase]: { scale: config.scale, flip: config.flip === true } }
+                continue
+              }
+              files[key] = await bakeNpcImage(source, config)
             }
           }
           const id = editId || 'user-' + Date.now()
@@ -1737,6 +1766,7 @@ window.__ModuleLoader__.load({
             aspect: draft.aspect,
             assets: USER_THEME_ASSETS,
             slots: draft.slots,
+            ...(Object.keys(npc).length ? { npc } : {}),
           }
           const registry = await saveThemeToHost(id, manifest, files)
           const themes = themesFromRegistry(registry)
