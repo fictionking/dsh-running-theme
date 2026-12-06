@@ -60,7 +60,7 @@ npm view @fictionking/dsh-running-theme version   # 10. 确认线上版本
 
 | 命令 | 作用 |
 |---|---|
-| `npm test` | DOM/SSR 断言（11 项） |
+| `npm test` | DOM/SSR 断言（12 项） |
 | `npm run preview` | 渲染 `out/preview*.html`，可用无头 Chrome 截图 |
 | `npm run themes` | 重建 `assets/themes/registry.svg` |
 | `python3 scripts/build-preview-webp.py` | 重建 README 里的主题演示动画 |

@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url)
 const React = require('react')
 const { renderToStaticMarkup } = require('react-dom/server')
 const { createRoot } = require('react-dom/client')
+const { Simulate } = require('react-dom/test-utils')
 const { act } = React
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -396,4 +397,100 @@ test('theme studio renders on the bundle config slot', async () => {
   assert.match(page, /dsi-theme-preview/)
   const summary = renderToStaticMarkup(React.createElement(Studio, { view: 'summary', t }))
   assert.match(summary, /当前主题/)
+})
+
+test('saving a new theme sends the picked scene and webp asset paths', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    fetch: globalThis.fetch,
+    url: globalThis.URL,
+    image: globalThis.Image,
+    fileReader: globalThis.FileReader,
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+  // The editor previews the scene through an object URL; jsdom has no
+  // createObjectURL, and the module resolves the global URL at call time.
+  const previousCreate = dom.window.URL.createObjectURL
+  const previousRevoke = dom.window.URL.revokeObjectURL
+  dom.window.URL.createObjectURL = () => 'blob:preview'
+  dom.window.URL.revokeObjectURL = () => {}
+  globalThis.URL = dom.window.URL
+  // setScene probes the picked file with `new Image()` to read the aspect ratio.
+  globalThis.Image = dom.window.Image
+  globalThis.FileReader = dom.window.FileReader
+
+  let posted = null
+  globalThis.fetch = async (url, options = {}) => {
+    if (options.method === 'POST') posted = JSON.parse(options.body)
+    const registry = { rev: 2, active: 'cozy-town', themes: {} }
+    return { ok: true, json: async () => (url === '/inline-studio/registry' ? { rev: 1, active: '', themes: {} } : registry) }
+  }
+
+  try {
+    const container = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(React.createElement(Studio, { view: 'page', t }))
+    })
+
+    const click = async (element) => {
+      await act(async () => {
+        element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      })
+    }
+    const button = (label) => [...container.querySelectorAll('button')].find((node) => node.textContent === label)
+
+    await click(button('新建主题'))
+    // The editor lives in a portal on document.body, not inside the page root.
+    const doc = dom.window.document
+    const name = doc.querySelector('.dsi-theme-editor input.dsi-input')
+    assert.ok(name, 'editor opened')
+    await act(async () => {
+      Simulate.change(name, { target: { value: '测试主题' } })
+    })
+
+    const sceneInput = doc.querySelector('.dsi-theme-editor input[type=file]')
+    assert.ok(sceneInput, 'background picker exists')
+    const file = new dom.window.File([new Uint8Array([1, 2, 3])], 'scene.webp', { type: 'image/webp' })
+    await act(async () => {
+      Simulate.change(sceneInput, { target: { files: [file] } })
+    })
+
+    const save = [...doc.querySelectorAll('button')].find((node) => node.textContent === 'themeSave')
+    assert.ok(save, 'save button exists')
+    await act(async () => {
+      save.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    assert.equal(doc.querySelector('.dsi-theme-error'), null, 'no validation error')
+    assert.ok(posted, 'theme was posted')
+    assert.equal(posted.manifest.scene, 'scene.webp')
+    assert.ok(posted.files.scene, 'the picked scene is uploaded')
+    assert.equal(posted.manifest.assets.head, 'heads/{tone}.webp')
+    assert.equal(posted.manifest.assets.idle, 'idle/{tone}.webp')
+
+    await act(async () => { root.unmount() })
+  } finally {
+    dom.window.URL.createObjectURL = previousCreate
+    dom.window.URL.revokeObjectURL = previousRevoke
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    globalThis.fetch = previous.fetch
+    globalThis.URL = previous.url
+    globalThis.Image = previous.image
+    globalThis.FileReader = previous.fileReader
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
 })

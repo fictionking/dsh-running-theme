@@ -472,6 +472,15 @@ window.__ModuleLoader__.load({
 
     // Inline mirror of assets/themes/cozy-town/theme.json. Used before the
     // registry arrives, and in tests/previews that cannot fetch.
+    // The Host re-encodes every uploaded image to WebP, so themes created in
+    // the UI must point their manifest at .webp files.
+    const USER_THEME_ASSETS = {
+      idle: 'idle/{tone}.webp',
+      work: 'work/{tone}.webp',
+      head: 'heads/{tone}.webp',
+      headWork: 'heads/{tone}.webp',
+    }
+
     const FALLBACK_MANIFEST = {
       name: { zh: '小镇工坊', en: 'Cozy Town' },
       description: { zh: '8 位小镇居民在商店街上班。', en: 'Eight townsfolk work along a cozy shop street.' },
@@ -518,6 +527,10 @@ window.__ModuleLoader__.load({
 
     const themeListeners = new Set()
     let themeState = { themes: [DEFAULT_THEME], active: DEFAULT_THEME, ready: false }
+    // Repaint hooks registered by the DOM decorators below; declared here so the
+    // bundle also runs as a module (strict mode) instead of relying on globals.
+    let thinkPainter = null
+    let processPainter = null
 
     function getThemeState() {
       return themeState
@@ -1588,6 +1601,10 @@ window.__ModuleLoader__.load({
           return
         }
         const files = { ...draft.files }
+        // The scene is kept on `draft.scene`, not in `draft.files`; without
+        // this the save guard reported "upload a background first" even
+        // though the preview already showed it.
+        if (draft.scene) files.scene = draft.scene
         const hasScene = files.scene !== undefined
           || (initial && initial.urls && initial.urls.scene)
         if (!hasScene) {
@@ -1604,7 +1621,7 @@ window.__ModuleLoader__.load({
             default: false,
             scene: 'scene.webp',
             aspect: draft.aspect,
-            assets: FALLBACK_MANIFEST.assets,
+            assets: USER_THEME_ASSETS,
             slots: draft.slots,
           }
           const registry = await saveThemeToHost(id, manifest, files)
