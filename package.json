@@ -1,6 +1,6 @@
 {
   "name": "@fictionking/dsh-running-theme",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Theme the DSH chat running row and process rows with a town scene and NPC avatars",
   "keywords": [
     "dsh",
