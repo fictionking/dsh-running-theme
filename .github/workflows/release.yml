@@ -32,7 +32,6 @@ jobs:
           echo "node $(node --version) / npm $(npm --version)"
           echo "oidc url set: $([ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ] && echo yes || echo no)"
           echo "oidc token set: $([ -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" ] && echo yes || echo no)"
-          npm config list
       - name: use the public registry without a token
         run: |
           npm config set registry https://registry.npmjs.org/
@@ -42,4 +41,4 @@ jobs:
       - run: npm test
       # Trusted publishing: npm exchanges the GitHub OIDC token for a short-lived
       # credential, so no NPM_TOKEN secret is needed (and provenance is automatic).
-      - run: npm publish --access public --loglevel=verbose
+      - run: npm publish --access public
