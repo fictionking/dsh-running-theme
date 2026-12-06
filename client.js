@@ -238,7 +238,7 @@ window.__ModuleLoader__.load({
 .dsi-position{position:relative;width:100%;overflow:hidden;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px;background:var(--dsw-alias-bg-layer-1, rgba(128,128,128,.05));touch-action:none}
 .dsi-position-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
 .dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;overflow:hidden;cursor:grab;touch-action:none}
-.dsi-position-npc img{height:100%;width:auto;display:block;pointer-events:none}
+.dsi-position-npc img{height:100%;width:auto;display:block;pointer-events:none;transform-origin:50% 100%}
 .dsi-position-fallback{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:999px;border:1px dashed currentColor;font-size:10px;opacity:.7}
 .dsi-theme-error{color:var(--dsw-alias-state-error-primary, #d34b4b);font-size:12px}
 .dsi-scene{position:relative;width:100%;aspect-ratio:1600/312;overflow:hidden}
@@ -246,7 +246,8 @@ window.__ModuleLoader__.load({
 .dsi-scene-npc{position:absolute;transform:translateX(-50%);aspect-ratio:1;display:flex;align-items:flex-end;justify-content:center}
 .dsi-scene-npc::after{content:'';position:absolute;left:50%;bottom:1px;width:56%;height:7%;transform:translateX(-50%);border-radius:50%;background:rgba(20,16,24,.16);filter:blur(1px);pointer-events:none}
 .dsi-scene-npc[data-active='true']{transform:translateX(-50%)}
-.dsi-scene-img{height:100%;width:auto;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.dsi-scene-frame{height:100%;display:flex;align-items:flex-end;overflow:hidden;pointer-events:none}
+.dsi-scene-img{height:100%;width:auto;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none;transform-origin:50% 100%}
 .dsi-think-avatar{width:16px;height:16px;border-radius:50%;display:block;flex:none}
 .dsi-process-avatar{width:100%;height:100%;border-radius:50%;display:block;object-fit:contain}
 [data-dsi-native-process]{display:none!important}
@@ -1221,15 +1222,16 @@ window.__ModuleLoader__.load({
       const work = themeImage(theme, 'work', tone)
       const url = active && work ? work : themeImage(theme, 'idle', tone)
       if (url && !failed) {
-        return h('img', {
-          className: 'dsi-scene-img',
-          src: url,
-          alt: '',
-          draggable: false,
-          decoding: 'async',
-          style: { transform: npcTransform(themeNpc(theme, tone, phase), false), transformOrigin: '50% 100%' },
-          onError: () => setFailed(true),
-        })
+        return h('span', { className: 'dsi-scene-frame' },
+          h('img', {
+            className: 'dsi-scene-img',
+            src: url,
+            alt: '',
+            draggable: false,
+            decoding: 'async',
+            style: { transform: npcTransform(themeNpc(theme, tone, phase), false) },
+            onError: () => setFailed(true),
+          }))
       }
       return h(SpriteFallback, { tone, size: 44 })
     }
@@ -1595,7 +1597,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function PositionEditor({ scene, images, slots, mode, tr, onChange, npc }) {
+    function PositionEditor({ scene, images, slots, mode, aspect, tr, onChange, npc }) {
       const frameRef = useRef(null)
       const drag = (event, tone) => {
         if (!frameRef.current) return
@@ -1617,7 +1619,7 @@ window.__ModuleLoader__.load({
       return h('div', {
         ref: frameRef,
         className: 'dsi-position',
-        style: { aspectRatio: '5.128' },
+        style: { aspectRatio: String(aspect || '5.128') },
         title: tr('themeDrag'),
       },
         scene ? h('img', { className: 'dsi-position-bg', src: scene, alt: '' }) : null,
@@ -1635,7 +1637,10 @@ window.__ModuleLoader__.load({
               src: url,
               alt: '',
               draggable: false,
-              style: { transform: npcTransform((npc && npc[tone] && npc[tone][mode]) || { scale: 1, flip: false }, false) },
+              style: {
+                transform: npcTransform((npc && npc[tone] && npc[tone][mode]) || { scale: 1, flip: false }, false),
+                transformOrigin: '50% 100%',
+              },
             })
             : h('span', { className: 'dsi-position-fallback' }, tr('station.' + tone)))
         }),
@@ -1862,6 +1867,7 @@ window.__ModuleLoader__.load({
             images,
             slots: draft.slots,
             mode,
+            aspect: draft.aspect,
             tr,
             onChange: move,
             npc: draft.npc,

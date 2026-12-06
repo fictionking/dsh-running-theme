@@ -371,6 +371,7 @@ test('live banner paints the town scene without labels', async () => {
     assert.ok(host.querySelector('.dsi-scene'), 'scene replaces the pill row')
     const background = host.querySelector('.dsi-scene-bg')
     assert.ok(background)
+    assert.ok(host.querySelector('.dsi-scene-frame .dsi-scene-img'), 'sprites sit in a clipping frame')
     assert.match(background.getAttribute('src'), /scene\.webp$/)
     assert.equal(host.querySelectorAll('.dsi-scene-npc').length, 8)
     assert.equal(host.querySelectorAll('.dsi-station').length, 0, 'no labels in the scene')
@@ -674,6 +675,11 @@ test('animated sprites keep their frames and carry the transform in theme.json',
     const idleFile = new dom.window.File([animatedBytes], 'think.webp', { type: 'image/webp' })
     const idleInput = doc.querySelectorAll('.dsi-theme-editor .dsi-tone-row')[0].querySelectorAll('input[type=file]')[0]
     await act(async () => { Simulate.change(idleInput, { target: { files: [idleFile] } }) })
+
+    // The design-time sprite must scale from its feet, exactly like the banner.
+    const positionImage = doc.querySelector('.dsi-position-npc img')
+    assert.ok(positionImage, 'position editor shows the sprite')
+    assert.equal(positionImage.style.transformOrigin, '50% 100%')
 
     const scale = doc.querySelectorAll('.dsi-theme-editor .dsi-scale')[0]
     const flip = doc.querySelectorAll('.dsi-theme-editor .dsi-flip')[0]
