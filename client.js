@@ -1457,7 +1457,9 @@ window.__ModuleLoader__.load({
             ? themeImage(theme, 'work', tone) || themeImage(theme, 'idle', tone)
             : themeImage(theme, 'idle', tone)
           if (!url) return null
-          const slot = themeSlot(theme, tone, active)
+          // Follow the phase actually shown: an idle frame keeps the idle slot
+          // even when this station is the one the demo is highlighting.
+          const slot = themeSlot(theme, tone, phase === 'work')
           return h('span', {
             key: tone,
             className: 'dsi-theme-preview-npc',

@@ -744,3 +744,82 @@ test('uploads are never rewritten; the transform lives in theme.json', async () 
     else Object.defineProperty(globalThis, 'navigator', previous.navigator)
   }
 })
+
+test('the demo preview keeps the idle slot while showing an idle frame', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    fetch: globalThis.fetch,
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+  const manifest = {
+    name: { zh: '站位测试' },
+    scene: 'scene.webp',
+    aspect: 5.128,
+    assets: {
+      idle: 'idle/{tone}.webp',
+      work: 'work/{tone}.webp',
+      head: 'heads/{tone}.png',
+      headWork: 'heads/{tone}.png',
+    },
+    slots: {
+      idle: { think: { left: 7, bottom: 10, height: 40 } },
+      work: { think: { left: 30, bottom: 12, height: 40 } },
+    },
+  }
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      rev: 6,
+      active: 'slots',
+      themes: { slots: { kind: 'user', base: '/inline-studio/themes/slots/', manifest } },
+    }),
+  })
+
+  try {
+    const doc = dom.window.document
+    const container = doc.createElement('div')
+    doc.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(React.createElement(Studio, { view: 'page', t }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    const click = async (element) => {
+      await act(async () => {
+        element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const byText = (text) => [...doc.querySelectorAll('button')].find((node) => node.textContent === text)
+    await click(byText('选择主题'))
+    const row = [...doc.querySelectorAll('.dsi-theme-list .dsi-theme-row')]
+      .find((node) => node.textContent.includes('站位测试'))
+    assert.ok(row, 'the theme card is listed')
+    await click([...row.querySelectorAll('button')].find((node) => node.textContent === '使用'))
+
+    // Step 0 of the demo highlights `think` while playing its idle frame.
+    const label = doc.querySelector('.dsi-theme-demo-label')
+    assert.ok(label && label.textContent.includes('空闲'), 'idle phase is showing')
+    const first = doc.querySelectorAll('.dsi-theme-preview-npc')[0]
+    assert.equal(first.style.left, '7%', 'idle slot is used, not the work slot')
+    assert.equal(first.style.bottom, '10%')
+
+    await act(async () => { root.unmount() })
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    globalThis.fetch = previous.fetch
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
+})

@@ -16,7 +16,7 @@
 | `client.js` | 全部 UI、插槽注册与 DOM 装饰（约 2000 行，单文件） |
 | `locale/{zh,en}.json` | 插件管理页的标题与描述 |
 | `icon.svg` / `assets/icon-180.png` | 插件图标 / 市场卡片位图 |
-| `test/render.test.mjs` | 14 条 DOM/SSR 断言 |
+| `test/render.test.mjs` | 15 条 DOM/SSR 断言 |
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/deploy.mjs` | `npm pack` → 装到 `~/.dsh/plugins/...` → 重指 profile |
 | `scripts/preview.mjs` | 生成 `out/preview*.html`（可用无头 Chrome 截图） |
