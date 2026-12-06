@@ -1,5 +1,5 @@
 {
-  "rev": 1796350248220,
+  "rev": 1796532315481,
   "active": "cozy-town",
   "themes": {
     "cozy-town": {
@@ -105,6 +105,159 @@
             "left": 91,
             "bottom": 10,
             "height": 40
+          }
+        }
+      }
+    },
+    "penguin-village": {
+      "name": {
+        "zh": "企鹅村",
+        "en": "Penguin Village",
+        "ja": "ペンギン村"
+      },
+      "description": {
+        "zh": "企鹅村的居民在雪地小屋前排排站，谁在干活谁动起来。",
+        "en": "Penguin Village folk line up in front of the snowy cabins; whoever is working starts moving.",
+        "ja": "ペンギン村の住人たちが雪の小屋の前に並び、働いている子だけが動きます。"
+      },
+      "default": false,
+      "scene": "scene.webp",
+      "aspect": 6.108,
+      "assets": {
+        "idle": "idle/{tone}.webp",
+        "work": "work/{tone}.webp",
+        "head": "heads/{tone}.webp",
+        "headWork": "heads/{tone}.webp"
+      },
+      "slots": {
+        "idle": {
+          "think": {
+            "left": 8.9,
+            "bottom": 40.6,
+            "height": 40
+          },
+          "shell": {
+            "left": 16.3,
+            "bottom": 40.2,
+            "height": 40
+          },
+          "read": {
+            "left": 43.1,
+            "bottom": 9.2,
+            "height": 40
+          },
+          "write": {
+            "left": 30.1,
+            "bottom": 17.1,
+            "height": 40
+          },
+          "search": {
+            "left": 82.7,
+            "bottom": 9.9,
+            "height": 40
+          },
+          "web": {
+            "left": 91.5,
+            "bottom": 18.8,
+            "height": 40
+          },
+          "agent": {
+            "left": 56.8,
+            "bottom": 18.9,
+            "height": 40
+          },
+          "plan": {
+            "left": 72,
+            "bottom": 19,
+            "height": 40
+          }
+        },
+        "work": {
+          "think": {
+            "left": 8.6,
+            "bottom": 39.7,
+            "height": 40
+          },
+          "shell": {
+            "left": 16.1,
+            "bottom": 40.8,
+            "height": 40
+          },
+          "read": {
+            "left": 42.6,
+            "bottom": 8.9,
+            "height": 40
+          },
+          "write": {
+            "left": 30.9,
+            "bottom": 17.4,
+            "height": 40
+          },
+          "search": {
+            "left": 80.2,
+            "bottom": 10.5,
+            "height": 40
+          },
+          "web": {
+            "left": 91.3,
+            "bottom": 19,
+            "height": 40
+          },
+          "agent": {
+            "left": 57,
+            "bottom": 18.8,
+            "height": 40
+          },
+          "plan": {
+            "left": 70.7,
+            "bottom": 19.1,
+            "height": 40
+          }
+        }
+      },
+      "npc": {
+        "think": {
+          "work": {
+            "scale": 1,
+            "flip": true
+          }
+        },
+        "shell": {
+          "idle": {
+            "scale": 0.8,
+            "flip": false
+          },
+          "work": {
+            "scale": 0.8,
+            "flip": false
+          }
+        },
+        "write": {
+          "idle": {
+            "scale": 1,
+            "flip": true
+          },
+          "work": {
+            "scale": 1,
+            "flip": true
+          }
+        },
+        "search": {
+          "idle": {
+            "scale": 1,
+            "flip": true
+          }
+        },
+        "web": {
+          "idle": {
+            "scale": 1,
+            "flip": true
+          }
+        },
+        "agent": {
+          "idle": {
+            "scale": 0.59,
+            "flip": false
           }
         }
       }
