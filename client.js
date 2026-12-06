@@ -686,10 +686,10 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Mirroring is just a negative X scale, so one transform covers both. */
+    /** Mirroring is a negative X scale; Y keeps the zoom so the sprite does not flip. */
     function npcTransform(npc, centered) {
-      const scale = npc.flip ? -npc.scale : npc.scale
-      return (centered ? 'translateX(-50%) ' : '') + 'scale(' + scale + ')'
+      const x = npc.flip ? -npc.scale : npc.scale
+      return (centered ? 'translateX(-50%) ' : '') + 'scale(' + x + ', ' + npc.scale + ')'
     }
 
     function swapImageExtension(url) {
@@ -1863,15 +1863,15 @@ window.__ModuleLoader__.load({
             h('input', {
               type: 'number',
               className: 'dsi-input dsi-scale',
-              min: 0.4,
+              min: 0.3,
               max: 3,
-              step: 0.05,
+              step: 0.01,
               value: (draft.npc[tone] && draft.npc[tone][mode] && draft.npc[tone][mode].scale) || 1,
-              title: tr('themeScale'),
+              title: tr('themeScale') + ' · 1%',
               'aria-label': tr('station.' + tone) + ' · ' + tr(mode === 'idle' ? 'themeIdle' : 'themeWork') + ' · ' + tr('themeScale'),
               onChange: (event) => {
                 const value = Number(event.target.value)
-                if (Number.isFinite(value) && value > 0) setNpc(tone, mode, { scale: value })
+                if (Number.isFinite(value) && value > 0) setNpc(tone, mode, { scale: Math.round(value * 100) / 100 })
               },
             }),
             h('button', {

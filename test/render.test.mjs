@@ -472,6 +472,9 @@ test('saving a new theme sends the picked scene and webp asset paths', async () 
     const flipButtons = doc.querySelectorAll('.dsi-theme-editor .dsi-flip')
     assert.equal(scaleInputs.length, 8, 'one scale field per station')
     assert.equal(flipButtons.length, 8, 'one flip toggle per station')
+    assert.equal(scaleInputs[0].getAttribute('type'), 'number', 'native spin buttons')
+    assert.equal(scaleInputs[0].getAttribute('step'), '0.01', 'spin buttons move by 1%')
+    assert.equal(scaleInputs[0].getAttribute('min'), '0.3')
     await act(async () => {
       Simulate.change(scaleInputs[0], { target: { value: '1.2' } })
     })
@@ -531,6 +534,82 @@ test('saving a new theme sends the picked scene and webp asset paths', async () 
     globalThis.URL = previous.url
     globalThis.Image = previous.image
     globalThis.FileReader = previous.fileReader
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
+})
+
+test('theme preview mirrors horizontally without flipping vertically', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    fetch: globalThis.fetch,
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+  const manifest = {
+    name: { zh: '镜像测试' },
+    scene: 'scene.webp',
+    aspect: 5.128,
+    assets: {
+      idle: 'idle/{tone}.webp',
+      work: 'work/{tone}.webp',
+      head: 'heads/{tone}.png',
+      headWork: 'heads/{tone}.png',
+    },
+    npc: { think: { idle: { scale: 1.4, flip: true }, work: { scale: 1, flip: false } } },
+  }
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      rev: 4,
+      active: 'mirror',
+      themes: { mirror: { kind: 'user', base: '/inline-studio/themes/mirror/', manifest } },
+    }),
+  })
+
+  try {
+    const doc = dom.window.document
+    const container = doc.createElement('div')
+    doc.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(React.createElement(Studio, { view: 'page', t }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    const click = async (element) => {
+      await act(async () => {
+        element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const byText = (text) => [...doc.querySelectorAll('button')].find((node) => node.textContent === text)
+    await click(byText('选择主题'))
+    const mirrorRow = [...doc.querySelectorAll('.dsi-theme-list .dsi-theme-row')]
+      .find((row) => row.textContent.includes('镜像测试'))
+    assert.ok(mirrorRow, 'the mirror theme card is listed')
+    const use = [...mirrorRow.querySelectorAll('button')].find((node) => node.textContent === '使用')
+    assert.ok(use, 'the mirror theme can be activated')
+    await click(use)
+
+    const images = doc.querySelectorAll('.dsi-theme-preview-npc img')
+    assert.ok(images.length >= 8, 'preview renders the stations')
+    assert.equal(images[0].style.transform, 'scale(-1.4, 1.4)', 'mirror keeps the Y scale positive')
+    assert.equal(images[1].style.transform, 'scale(1, 1)', 'other stations stay untouched')
+
+    await act(async () => { root.unmount() })
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    globalThis.fetch = previous.fetch
     if (previous.navigator === undefined) delete globalThis.navigator
     else Object.defineProperty(globalThis, 'navigator', previous.navigator)
   }
