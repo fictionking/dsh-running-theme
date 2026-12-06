@@ -38,6 +38,8 @@ const ZH = {
   themeDemo: '演示',
   themeUse: '使用',
   themeStop: '停止',
+  themeIdle: '空闲',
+  themeWork: '干活',
   themeClose: '关闭',
   themeEdit: '编辑',
   themeCopyEdit: '复制并编辑',
@@ -477,6 +479,32 @@ test('saving a new theme sends the picked scene and webp asset paths', async () 
       flipButtons[0].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
     })
     assert.equal(flipButtons[0].getAttribute('aria-pressed'), 'true', 'flip toggles on')
+
+    // The work row keeps its own scale and flip.
+    const workTab = [...doc.querySelectorAll('.dsi-theme-editor .dsi-pos-tabs button')]
+      .find((node) => node.textContent === '干活')
+    assert.ok(workTab, 'work tab exists')
+    await act(async () => {
+      workTab.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+    })
+    const workScale = doc.querySelectorAll('.dsi-theme-editor .dsi-scale')[0]
+    const workFlip = doc.querySelectorAll('.dsi-theme-editor .dsi-flip')[0]
+    assert.equal(workScale.value, '1', 'work scale is independent from idle')
+    assert.equal(workFlip.getAttribute('aria-pressed'), 'false', 'work flip is independent from idle')
+    await act(async () => {
+      Simulate.change(workScale, { target: { value: '0.8' } })
+    })
+    await act(async () => {
+      workFlip.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+    })
+
+    const idleTab = [...doc.querySelectorAll('.dsi-theme-editor .dsi-pos-tabs button')]
+      .find((node) => node.textContent === '空闲')
+    await act(async () => {
+      idleTab.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+    })
+    const idleScale = doc.querySelectorAll('.dsi-theme-editor .dsi-scale')[0]
+    assert.equal(idleScale.value, '1.2', 'idle scale survives the work edits')
 
     const save = [...doc.querySelectorAll('button')].find((node) => node.textContent === 'themeSave')
     assert.ok(save, 'save button exists')

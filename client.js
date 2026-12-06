@@ -39,7 +39,8 @@ window.__ModuleLoader__.load({
       themeDrag: '拖动人物调整站位',
       themeScale: '缩放',
       themeFlip: '反转',
-      themeBakeHint: '缩放和反转会直接写进保存的图片里；放大后超出画布的部分会被裁掉。',
+      themeBakeHint: '缩放和反转按「空闲 / 干活」分别保存，并直接写进对应的图片；放大后超出画布的部分会被裁掉。',
+      themeStations: '角色图',
       themeNoScene: '还没上传背景图',
       themeLocal: '本地主题',
       themeUsing: '使用中',
@@ -101,7 +102,8 @@ window.__ModuleLoader__.load({
       themeDrag: 'Drag a character to move it',
       themeScale: 'Scale',
       themeFlip: 'Flip',
-      themeBakeHint: 'Scale and flip are baked into the saved images; anything outside the canvas after enlarging is clipped.',
+      themeBakeHint: 'Scale and flip are stored per idle/work image and baked into that image; anything outside the canvas after enlarging is clipped.',
+      themeStations: 'Station art',
       themeNoScene: 'No background yet',
       themeLocal: 'Local',
       themeUsing: 'In use',
@@ -673,13 +675,14 @@ window.__ModuleLoader__.load({
         || FALLBACK_MANIFEST.slots.idle[tone]
     }
 
-    /** Per-station appearance overrides stored in theme.json (`npc`). */
-    function themeNpc(theme, tone) {
+    /** Per-station, per-phase appearance overrides stored in theme.json (`npc`). */
+    function themeNpc(theme, tone, phase) {
       const row = ((theme.manifest && theme.manifest.npc) || {})[tone] || {}
-      const scale = Number(row.scale)
+      const config = row[phase === 'work' ? 'work' : 'idle'] || row
+      const scale = Number(config.scale)
       return {
         scale: Number.isFinite(scale) && scale > 0 ? Math.min(3, Math.max(0.3, scale)) : 1,
-        flip: row.flip === true,
+        flip: config.flip === true,
       }
     }
 
@@ -1191,6 +1194,7 @@ window.__ModuleLoader__.load({
       const [failed, setFailed] = useState(false)
       const theme = useTheme()
       const active = state === 'running' || state === 'thinking'
+      const phase = active ? 'work' : 'idle'
       const work = themeImage(theme, 'work', tone)
       const url = active && work ? work : themeImage(theme, 'idle', tone)
       if (url && !failed) {
@@ -1200,7 +1204,7 @@ window.__ModuleLoader__.load({
           alt: '',
           draggable: false,
           decoding: 'async',
-          style: { transform: npcTransform(themeNpc(theme, tone), false), transformOrigin: '50% 100%' },
+          style: { transform: npcTransform(themeNpc(theme, tone, phase), false), transformOrigin: '50% 100%' },
           onError: () => setFailed(true),
         })
       }
@@ -1475,7 +1479,8 @@ window.__ModuleLoader__.load({
           : h('span', { className: 'dsi-theme-preview-empty' }, '—'),
         NPC_TONES.map((tone) => {
           const active = step !== null && step.tone === tone
-          const url = active && step.phase === 'work'
+          const phase = active && step.phase === 'work' ? 'work' : 'idle'
+          const url = phase === 'work'
             ? themeImage(theme, 'work', tone) || themeImage(theme, 'idle', tone)
             : themeImage(theme, 'idle', tone)
           if (!url) return null
@@ -1488,7 +1493,7 @@ window.__ModuleLoader__.load({
             src: url,
             alt: '',
             draggable: false,
-            style: { transform: npcTransform(themeNpc(theme, tone), false) },
+            style: { transform: npcTransform(themeNpc(theme, tone, phase), false) },
           }))
         }),
         step === null ? null : h('span', { className: 'dsi-theme-demo-label' },
@@ -1518,7 +1523,7 @@ window.__ModuleLoader__.load({
             src: url,
             alt: '',
             draggable: false,
-            style: { transform: npcTransform((npc && npc[tone]) || { scale: 1, flip: false }, false) },
+            style: { transform: npcTransform((npc && npc[tone] && npc[tone][phase]) || { scale: 1, flip: false }, false) },
           }))
         }),
         step === null ? null : h('span', { className: 'dsi-theme-demo-label' },
@@ -1607,7 +1612,7 @@ window.__ModuleLoader__.load({
               src: url,
               alt: '',
               draggable: false,
-              style: { transform: npcTransform((npc && npc[tone]) || { scale: 1, flip: false }, false) },
+              style: { transform: npcTransform((npc && npc[tone] && npc[tone][mode]) || { scale: 1, flip: false }, false) },
             })
             : h('span', { className: 'dsi-position-fallback' }, tr('station.' + tone)))
         }),
@@ -1623,9 +1628,13 @@ window.__ModuleLoader__.load({
         slots: initial && initial.slots
           ? JSON.parse(JSON.stringify(initial.slots))
           : JSON.parse(JSON.stringify(FALLBACK_MANIFEST.slots)),
-        npc: initial && initial.npc
-          ? JSON.parse(JSON.stringify(initial.npc))
-          : Object.fromEntries(NPC_TONES.map((tone) => [tone, { scale: 1, flip: false }])),
+        npc: Object.fromEntries(NPC_TONES.map((tone) => {
+          const row = (initial && initial.npc && initial.npc[tone]) || {}
+          return [tone, {
+            idle: { scale: 1, flip: false, ...(row.idle || {}) },
+            work: { scale: 1, flip: false, ...(row.work || {}) },
+          }]
+        })),
         aspect: (initial && initial.aspect) || FALLBACK_MANIFEST.aspect,
       }))
       const [urls, setUrls] = useState(() => ({ ...((initial && initial.urls) || {}) }))
@@ -1672,12 +1681,15 @@ window.__ModuleLoader__.load({
         })
       }
 
-      const setNpc = (tone, patch) => {
+      const setNpc = (tone, phase, patch) => {
         setDraft((current) => ({
           ...current,
           npc: {
             ...current.npc,
-            [tone]: { ...(current.npc[tone] || { scale: 1, flip: false }), ...patch },
+            [tone]: {
+              ...current.npc[tone],
+              [phase]: { ...(current.npc[tone] && current.npc[tone][phase]), ...patch },
+            },
           },
         }))
       }
@@ -1707,15 +1719,13 @@ window.__ModuleLoader__.load({
           // Images the user did not re-pick are fetched back so the transform
           // also applies when only the slider moved.
           for (const tone of NPC_TONES) {
-            const npc = draft.npc[tone] || { scale: 1, flip: false }
-            if ((Number(npc.scale) || 1) === 1 && npc.flip !== true) continue
-            for (const kind of ['idle', 'work', 'head']) {
-              const key = tone + '.' + kind
+            for (const phase of ['idle', 'work']) {
+              const npc = (draft.npc[tone] && draft.npc[tone][phase]) || { scale: 1, flip: false }
+              if ((Number(npc.scale) || 1) === 1 && npc.flip !== true) continue
+              const key = tone + '.' + phase
               const source = files[key] || await imageBlob(urls[key])
               if (!source) continue
-              files[key] = await bakeNpcImage(source, kind === 'head'
-                ? { scale: 1, flip: npc.flip === true }
-                : npc)
+              files[key] = await bakeNpcImage(source, npc)
             }
           }
           const id = editId || 'user-' + Date.now()
@@ -1828,6 +1838,7 @@ window.__ModuleLoader__.load({
           }),
           h('span', { className: 'dsi-hint' }, tr('themeDrag')),
         ),
+        h('span', { className: 'dsi-hint' }, tr('themeStations') + ' · ' + tr(mode === 'idle' ? 'themeIdle' : 'themeWork')),
         h('div', { className: 'dsi-tone-grid' },
           NPC_TONES.map((tone) => h('div', { key: tone, className: 'dsi-tone-row' },
             h('span', { className: 'dsi-tone-name' }, tr('station.' + tone)),
@@ -1855,21 +1866,21 @@ window.__ModuleLoader__.load({
               min: 0.4,
               max: 3,
               step: 0.05,
-              value: (draft.npc[tone] && draft.npc[tone].scale) || 1,
+              value: (draft.npc[tone] && draft.npc[tone][mode] && draft.npc[tone][mode].scale) || 1,
               title: tr('themeScale'),
-              'aria-label': tr('station.' + tone) + ' · ' + tr('themeScale'),
+              'aria-label': tr('station.' + tone) + ' · ' + tr(mode === 'idle' ? 'themeIdle' : 'themeWork') + ' · ' + tr('themeScale'),
               onChange: (event) => {
                 const value = Number(event.target.value)
-                if (Number.isFinite(value) && value > 0) setNpc(tone, { scale: value })
+                if (Number.isFinite(value) && value > 0) setNpc(tone, mode, { scale: value })
               },
             }),
             h('button', {
               type: 'button',
-              className: 'dsi-btn dsi-flip' + (draft.npc[tone] && draft.npc[tone].flip ? ' is-active' : ''),
+              className: 'dsi-btn dsi-flip' + (draft.npc[tone] && draft.npc[tone][mode] && draft.npc[tone][mode].flip ? ' is-active' : ''),
               title: tr('themeFlip'),
-              'aria-label': tr('station.' + tone) + ' · ' + tr('themeFlip'),
-              'aria-pressed': draft.npc[tone] && draft.npc[tone].flip ? 'true' : 'false',
-              onClick: () => setNpc(tone, { flip: !(draft.npc[tone] && draft.npc[tone].flip) }),
+              'aria-label': tr('station.' + tone) + ' · ' + tr(mode === 'idle' ? 'themeIdle' : 'themeWork') + ' · ' + tr('themeFlip'),
+              'aria-pressed': draft.npc[tone] && draft.npc[tone][mode] && draft.npc[tone][mode].flip ? 'true' : 'false',
+              onClick: () => setNpc(tone, mode, { flip: !(draft.npc[tone] && draft.npc[tone][mode] && draft.npc[tone][mode].flip) }),
             }, '⇋'),
           )),
         ),
