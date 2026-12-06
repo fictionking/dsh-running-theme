@@ -2,9 +2,15 @@
 
 把 DSH 对话里的过程显示换成**一条小镇街景 + 8 个 NPC**：谁在干活谁动，其余人在街上待着。
 
-![8 个工位轮流从「空闲」切到「干活」](https://raw.githubusercontent.com/fictionking/dsh-running-theme/master/assets/preview-theme.webp)
+**小镇工坊**
 
-*「小镇工坊」主题在插件详情页里的自动演示（已加速）：思考、命令、文件、写入、搜索、网络、代理、计划依次亮起。*
+![小镇工坊：8 个工位轮流从「空闲」切到「干活」](https://raw.githubusercontent.com/fictionking/dsh-running-theme/master/assets/preview-theme.webp)
+
+**办公室**
+
+![办公室：8 个工位轮流从「空闲」切到「干活」](https://raw.githubusercontent.com/fictionking/dsh-running-theme/master/assets/preview-office.webp)
+
+*上面是两套内置主题在插件详情页里的自动演示（已加速）：思考、命令、文件、写入、搜索、网络、代理、计划依次亮起，每次空闲 → 干活。*
 
 ## 功能
 
@@ -35,12 +41,6 @@
 - 换风格：在插件详情页里选一个主题即可；也可以「新建主题」，上传背景、8 个工位的空闲/干活图和头像，拖动摆好位置（点选角色后可用 ← ↑ ↓ → 按钮微调），还能给每个角色的空闲图、干活图分别缩放和左右反转，保存后立即生效。
 - 内置主题只读，想改就「复制并编辑」，会生成一份可编辑、可删的副本。
 - 想自己做主题：格式与步骤见 [assets/themes/README.md](assets/themes/README.md)。
-
-**办公室主题的演示**
-
-![办公室主题：8 个工位轮流从「空闲」切到「干活」](https://raw.githubusercontent.com/fictionking/dsh-running-theme/master/assets/preview-office.webp)
-
-
 
 ## 许可
 
