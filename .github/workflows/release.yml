@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # contents: write is for creating the GitHub release, id-token: write for OIDC.
+  contents: write
   id-token: write
 
 jobs:
@@ -19,12 +20,14 @@ jobs:
           node-version: 24
           # No registry-url here: it writes a placeholder _authToken into .npmrc
           # and npm would then try token auth instead of the OIDC exchange.
+      - name: read the package version
+        id: version
+        run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - name: tag matches package.json
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          version=$(node -p "require('./package.json').version")
-          test "v$version" = "$GITHUB_REF_NAME" || {
-            echo "tag $GITHUB_REF_NAME does not match package.json ($version)"
+          test "v${{ steps.version.outputs.value }}" = "$GITHUB_REF_NAME" || {
+            echo "tag $GITHUB_REF_NAME does not match package.json (${{ steps.version.outputs.value }})"
             exit 1
           }
       - name: diagnostics
@@ -42,3 +45,30 @@ jobs:
       # Trusted publishing: npm exchanges the GitHub OIDC token for a short-lived
       # credential, so no NPM_TOKEN secret is needed (and provenance is automatic).
       - run: npm publish --access public
+      - name: publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          tag="v$VERSION"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null 2>&1; then
+            echo "::warning::tag $tag is not on the remote yet; skipping the GitHub release"
+            exit 0
+          fi
+          asset="/tmp/fictionking-dsh-running-theme-$VERSION.tgz"
+          for attempt in $(seq 1 10); do
+            url=$(npm view "@fictionking/dsh-running-theme@$VERSION" dist.tarball 2>/dev/null || true)
+            if [ -n "$url" ] && curl -fsSL "$url" -o "$asset"; then
+              break
+            fi
+            echo "registry tarball not ready yet (attempt $attempt)"
+            sleep 15
+          done
+          test -s "$asset" || { echo "::error::could not download the published tarball"; exit 1; }
+          node scripts/release-notes.mjs "$VERSION" > /tmp/notes.md
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "release $tag already exists; refreshing the tarball"
+            gh release upload "$tag" "$asset" --clobber
+          else
+            gh release create "$tag" --verify-tag --title "$tag" --notes-file /tmp/notes.md "$asset"
+          fi

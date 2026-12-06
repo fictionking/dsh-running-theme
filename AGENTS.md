@@ -33,16 +33,11 @@ npm run deploy                             # 6. 装进本机 DSH（宿主侧 HMR
 #    没配好 trusted publishing 时，手动兜底：npm publish --access public --otp=XXXXXX
 git push --follow-tags                     # 8. 推代码和 tag（同时触发 CI 发布）
 
-# 9. GitHub Release 里挂同一份 npm 打包产物
-curl -sL "$(npm view @fictionking/dsh-running-theme@X.Y.Z dist.tarball)" \
-  -o /tmp/fictionking-dsh-running-theme-X.Y.Z.tgz
-gh release create vX.Y.Z --verify-tag --title "vX.Y.Z" \
-  --notes-file /tmp/notes-X.Y.Z.md /tmp/fictionking-dsh-running-theme-X.Y.Z.tgz
-
+# 9. GitHub Release 也由 CI 自动创建（下载 registry tarball + 从 CHANGELOG 生成 notes）
 npm view @fictionking/dsh-running-theme version   # 10. 确认线上版本
 ```
 
-- 第 9 步的 tgz 直接取自 registry，保证 Release 附件和 npm 上是**同一份文件**（可对 sha256）；notes 从 `CHANGELOG.md` 对应小节生成。
+- 第 9 步的 tgz 由 CI 直接从 registry 拉取，保证 Release 附件和 npm 上是**同一份文件**；notes 用 `scripts/release-notes.mjs` 从 `CHANGELOG.md` 对应小节生成。手动兜底时也可以本地跑同样的两步。
 - **发布走 CI**：`.github/workflows/release.yml` 在 tag 推送时用 OIDC trusted publishing 发布，不存任何 npm token；前提是在 npm 包设置里配好 Trusted publisher（GitHub Actions · fictionking/dsh-running-theme · release.yml）。MVP 也可以先 `npm publish --otp=…` 手动发。
 - 条目已经收录进 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（`data/plugins/fictionking__dsh-running-theme.yml`）；改描述/分类时去那边提 PR，只改自己这一条。
 
