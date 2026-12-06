@@ -27,6 +27,12 @@ jobs:
             echo "tag $GITHUB_REF_NAME does not match package.json ($version)"
             exit 1
           }
+      - name: diagnostics
+        run: |
+          echo "node $(node --version) / npm $(npm --version)"
+          echo "oidc url set: $([ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ] && echo yes || echo no)"
+          echo "oidc token set: $([ -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" ] && echo yes || echo no)"
+          npm config list
       - name: use the public registry without a token
         run: |
           npm config set registry https://registry.npmjs.org/
