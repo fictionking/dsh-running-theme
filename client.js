@@ -36,7 +36,7 @@ window.__ModuleLoader__.load({
       themeWork: '干活',
       themeHead: '头像',
       themePositions: '人物位置',
-      themeDrag: '拖动人物调整站位',
+      themeDrag: '拖动人物调整站位，选中后可用方向键微移（Shift 2%、Alt 0.1%）',
       themeScale: '缩放',
       themeFlip: '反转',
       themeBakeHint: '缩放和反转按「空闲 / 干活」分别保存到 theme.json，运行时应用，不改写图片、也不会裁掉角色。',
@@ -99,7 +99,7 @@ window.__ModuleLoader__.load({
       themeWork: 'Working',
       themeHead: 'Avatar',
       themePositions: 'Positions',
-      themeDrag: 'Drag a character to move it',
+      themeDrag: 'Drag a character to move it, or focus it and nudge with the arrow keys (Shift 2%, Alt 0.1%)',
       themeScale: 'Scale',
       themeFlip: 'Flip',
       themeBakeHint: 'Scale and flip are saved per idle/work image in theme.json and applied at runtime — the images are not rewritten, and nobody gets cropped.',
@@ -237,7 +237,8 @@ window.__ModuleLoader__.load({
 .dsi-pos-tabs{display:flex;gap:6px}
 .dsi-position{position:relative;width:100%;overflow:hidden;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:10px;background:var(--dsw-alias-bg-layer-1, rgba(128,128,128,.05));touch-action:none}
 .dsi-position-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
-.dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;cursor:grab;touch-action:none}
+.dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;cursor:grab;touch-action:none;border-radius:6px}
+.dsi-position-npc:focus-visible{outline:2px solid var(--dsw-alias-brand-primary, #4f7cff);outline-offset:2px}
 .dsi-position-npc img{height:100%;width:auto;display:block;pointer-events:none;transform-origin:50% 100%}
 .dsi-position-fallback{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:999px;border:1px dashed currentColor;font-size:10px;opacity:.7}
 .dsi-theme-error{color:var(--dsw-alias-state-error-primary, #d34b4b);font-size:12px}
@@ -1551,6 +1552,24 @@ window.__ModuleLoader__.load({
         window.addEventListener('pointerup', up)
         move(event)
       }
+      // Arrow keys nudge the focused character: 0.5 % per press, Shift 2 %,
+      // Alt 0.1 % for the last few tenths.
+      const nudge = (event, tone) => {
+        const step = event.shiftKey ? 2 : event.altKey ? 0.1 : 0.5
+        const slot = slots[mode][tone] || slots.idle[tone]
+        let left = slot.left
+        let bottom = slot.bottom
+        if (event.key === 'ArrowLeft') left -= step
+        else if (event.key === 'ArrowRight') left += step
+        else if (event.key === 'ArrowUp') bottom += step
+        else if (event.key === 'ArrowDown') bottom -= step
+        else return
+        event.preventDefault()
+        onChange(tone, {
+          left: Math.round(Math.max(2, Math.min(98, left)) * 10) / 10,
+          bottom: Math.round(Math.max(0, Math.min(70, bottom)) * 10) / 10,
+        })
+      }
       return h('div', {
         ref: frameRef,
         className: 'dsi-position',
@@ -1564,8 +1583,12 @@ window.__ModuleLoader__.load({
           return h('span', {
             key: tone,
             className: 'dsi-position-npc',
+            tabIndex: 0,
+            role: 'button',
+            'aria-label': tr('station.' + tone) + ' · ' + tr('themeDrag'),
             style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
             onPointerDown: (event) => drag(event, tone),
+            onKeyDown: (event) => nudge(event, tone),
             title: tr('station.' + tone),
           }, url
             ? h('img', {

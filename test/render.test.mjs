@@ -684,6 +684,22 @@ test('uploads are never rewritten; the transform lives in theme.json', async () 
     assert.ok(positionImage, 'position editor shows the sprite')
     assert.equal(positionImage.style.transformOrigin, '50% 100%')
 
+    // Arrow keys nudge the focused character: 0.5 % a press, Shift 2 %.
+    const positionNpc = doc.querySelector('.dsi-position-npc')
+    assert.equal(positionNpc.getAttribute('tabindex'), '0', 'characters are focusable')
+    const press = async (key, shiftKey = false) => {
+      await act(async () => {
+        positionNpc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, shiftKey, bubbles: true }))
+      })
+    }
+    await press('ArrowRight')
+    await press('ArrowRight')
+    await press('ArrowRight')
+    await press('ArrowUp')
+    await press('ArrowUp')
+    await press('ArrowRight', true)
+    assert.equal(positionNpc.style.left, '10.5%', 'the sprite moved on screen')
+
     const scale = doc.querySelectorAll('.dsi-theme-editor .dsi-scale')[0]
     const flip = doc.querySelectorAll('.dsi-theme-editor .dsi-flip')[0]
     await act(async () => { Simulate.change(scale, { target: { value: '1.2' } }) })
@@ -701,6 +717,7 @@ test('uploads are never rewritten; the transform lives in theme.json', async () 
     const uploaded = Buffer.from(posted.files['think.idle'], 'base64')
     assert.equal(uploaded.length, 64, 'every frame is kept')
     assert.equal(uploaded[20], 0x41, 'the ANIM chunk is untouched')
+    assert.deepEqual(posted.manifest.slots.idle.think, { left: 10.5, bottom: 9, height: 40 }, 'keyboard nudges land in the slots')
 
     await act(async () => { root.unmount() })
   } finally {
