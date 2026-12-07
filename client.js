@@ -36,6 +36,8 @@ window.__ModuleLoader__.load({
       themeWork: '干活',
       themeHead: '头像',
       themePositions: '人物位置',
+      themeGroup: '整体',
+      themeGroupHint: '拖动某个角色，把它的空闲与干活一起平移、相对位置保持不变；另一套站位错开时以半透明显示。',
       themeDrag: '拖动人物调整站位；点选角色后用 ← ↑ ↓ → 微调（Shift 2%、Alt 0.1%）',
       themeNudgeLeft: '左移',
       themeNudgeRight: '右移',
@@ -103,6 +105,8 @@ window.__ModuleLoader__.load({
       themeWork: 'Working',
       themeHead: 'Avatar',
       themePositions: 'Positions',
+      themeGroup: 'Both',
+      themeGroupHint: 'Drag a character to move its idle and working poses together; relative spacing is kept. Offset opposite-phase slots show as translucent.',
       themeDrag: 'Drag a character to move it; select one and use ← ↑ ↓ → to nudge (Shift 2%, Alt 0.1%)',
       themeNudgeLeft: 'Move left',
       themeNudgeRight: 'Move right',
@@ -230,6 +234,7 @@ window.__ModuleLoader__.load({
 .dsi-field{display:flex;flex-direction:column;gap:4px;font-size:12px}
 .dsi-input{font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.3));border-radius:8px;padding:6px 8px;outline:none}
 .dsi-input:focus{border-color:var(--dsw-alias-brand-primary, #4f7cff)}
+.dsi-input:disabled{opacity:.5}
 .dsi-hint{font-size:11px;opacity:.55}
 .dsi-file-pick{display:flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.25));border-radius:8px;padding:3px 6px;cursor:pointer;font-size:11px;min-width:0}
 .dsi-file-pick:hover{border-color:var(--dsw-alias-brand-primary, #4f7cff)}
@@ -248,6 +253,7 @@ window.__ModuleLoader__.load({
 .dsi-position-npc{position:absolute;transform:translateX(-50%);height:20%;cursor:grab;touch-action:none;border-radius:6px}
 .dsi-position-npc:focus-visible{outline:2px solid var(--dsw-alias-brand-primary, #4f7cff);outline-offset:2px}
 .dsi-position-npc.is-selected{outline:2px solid var(--dsw-alias-brand-primary, #4f7cff);outline-offset:2px}
+.dsi-position-npc.is-ghost{opacity:.45;cursor:grab}
 .dsi-nudge{display:flex;flex-direction:column;gap:6px}
 .dsi-nudge-keys{display:flex;justify-content:center;gap:6px}
 .dsi-nudge-btn{width:34px;padding:3px 0;text-align:center;font-size:13px;line-height:16px}
@@ -1547,12 +1553,38 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function PositionEditor({ scene, images, slots, mode, aspect, tr, onChange, npc, selected, onSelect, onNudgeKey }) {
+    function PositionEditor({ scene, idleImages, workImages, slots, mode, group, aspect, tr, onChange, onWholeChange, npc, selected, onSelect, onNudgeKey }) {
       const frameRef = useRef(null)
       const drag = (event, tone) => {
         if (!frameRef.current) return
         event.preventDefault()
         const rect = frameRef.current.getBoundingClientRect()
+        if (group) {
+          // The whole-NPC move translates this station's idle/work slots by
+          // one delta. Capture the starting layout so the two poses keep their
+          // relative spacing; the parent clamps the delta as a whole.
+          const startX = event.clientX
+          const startY = event.clientY
+          const startSlots = JSON.parse(JSON.stringify(slots))
+          const move = (pointer) => {
+            if (!rect.width || !rect.height || typeof onWholeChange !== 'function') return
+            onWholeChange(
+              ((pointer.clientX - startX) / rect.width) * 100,
+              ((startY - pointer.clientY) / rect.height) * 100,
+              tone,
+              startSlots,
+            )
+          }
+          const up = () => {
+            window.removeEventListener('pointermove', move)
+            window.removeEventListener('pointerup', up)
+            window.removeEventListener('pointercancel', up)
+          }
+          window.addEventListener('pointermove', move)
+          window.addEventListener('pointerup', up)
+          window.addEventListener('pointercancel', up)
+          return
+        }
         const move = (pointer) => {
           if (!rect.width || !rect.height) return
           const left = Math.max(2, Math.min(98, ((pointer.clientX - rect.left) / rect.width) * 100))
@@ -1567,47 +1599,77 @@ window.__ModuleLoader__.load({
         window.addEventListener('pointerup', up)
         move(event)
       }
+      const slotOf = (tone, phase) => (slots[phase] && slots[phase][tone])
+        || (slots.idle && slots.idle[tone])
+        || FALLBACK_MANIFEST.slots.idle[tone]
+      const renderNpc = (tone, phase, url, ghost) => {
+        const slot = slotOf(tone, phase)
+        const selectedNow = !ghost && !group && selected === tone
+        return h('span', {
+          key: tone + ':' + phase,
+          className: 'dsi-position-npc' + (selectedNow ? ' is-selected' : '') + (ghost ? ' is-ghost' : ''),
+          tabIndex: ghost ? -1 : 0,
+          role: ghost ? undefined : 'button',
+          'aria-hidden': ghost ? 'true' : undefined,
+          'aria-pressed': ghost ? undefined : selectedNow ? 'true' : 'false',
+          'aria-label': ghost ? undefined : tr('station.' + tone) + ' · ' + tr(group ? 'themeGroup' : 'themeDrag'),
+          style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
+          onPointerDown: (event) => {
+            if (typeof onSelect === 'function') onSelect(tone)
+            drag(event, tone)
+          },
+          onFocus: ghost ? undefined : () => {
+            if (typeof onSelect === 'function') onSelect(tone)
+          },
+          onKeyDown: ghost ? undefined : (event) => {
+            if (typeof onNudgeKey === 'function') onNudgeKey(tone, event)
+          },
+          title: ghost ? undefined : tr('station.' + tone),
+        }, url
+          ? h('img', {
+            src: url,
+            alt: '',
+            draggable: false,
+            style: {
+              transform: npcTransform((npc && npc[tone] && npc[tone][phase]) || { scale: 1, flip: false }, false),
+              transformOrigin: '50% 100%',
+            },
+          })
+          : h('span', { className: 'dsi-position-fallback' }, tr('station.' + tone)))
+      }
+      // Actual file for a phase, without the runtime idle fallback. The group
+      // view keeps the phase the editor was on as the solid layer and draws the
+      // opposite phase behind it, so the offset between both poses is visible.
+      const actualUrl = (phase, tone) => (phase === 'work'
+        ? ((workImages && workImages[tone]) || '')
+        : ((idleImages && idleImages[tone]) || ''))
+      const phaseUrl = (phase, tone) => actualUrl(phase, tone) || actualUrl('idle', tone)
+      const sprites = []
+      if (group) {
+        const mainPhase = mode === 'work' ? 'work' : 'idle'
+        const otherPhase = mainPhase === 'work' ? 'idle' : 'work'
+        for (const tone of NPC_TONES) {
+          const other = actualUrl(otherPhase, tone)
+          if (other && actualUrl(mainPhase, tone)) sprites.push(renderNpc(tone, otherPhase, other, true))
+        }
+        for (const tone of NPC_TONES) {
+          const main = actualUrl(mainPhase, tone)
+          const other = actualUrl(otherPhase, tone)
+          if (main) sprites.push(renderNpc(tone, mainPhase, main, false))
+          else if (other) sprites.push(renderNpc(tone, otherPhase, other, false))
+          else sprites.push(renderNpc(tone, mainPhase, '', false))
+        }
+      } else {
+        for (const tone of NPC_TONES) sprites.push(renderNpc(tone, mode, phaseUrl(mode, tone), false))
+      }
       return h('div', {
         ref: frameRef,
         className: 'dsi-position',
         style: { aspectRatio: String(aspect || '5.128') },
-        title: tr('themeDrag'),
+        title: tr(group ? 'themeGroupHint' : 'themeDrag'),
       },
         scene ? h('img', { className: 'dsi-position-bg', src: scene, alt: '' }) : null,
-        NPC_TONES.map((tone) => {
-          const slot = slots[mode][tone] || slots.idle[tone]
-          const url = images[tone]
-          return h('span', {
-            key: tone,
-            className: 'dsi-position-npc' + (selected === tone ? ' is-selected' : ''),
-            tabIndex: 0,
-            role: 'button',
-            'aria-pressed': selected === tone ? 'true' : 'false',
-            'aria-label': tr('station.' + tone) + ' · ' + tr('themeDrag'),
-            style: { left: slot.left + '%', bottom: slot.bottom + '%', height: slot.height + '%' },
-            onPointerDown: (event) => {
-              if (typeof onSelect === 'function') onSelect(tone)
-              drag(event, tone)
-            },
-            onFocus: () => {
-              if (typeof onSelect === 'function') onSelect(tone)
-            },
-            onKeyDown: (event) => {
-              if (typeof onNudgeKey === 'function') onNudgeKey(tone, event)
-            },
-            title: tr('station.' + tone),
-          }, url
-            ? h('img', {
-              src: url,
-              alt: '',
-              draggable: false,
-              style: {
-                transform: npcTransform((npc && npc[tone] && npc[tone][mode]) || { scale: 1, flip: false }, false),
-                transformOrigin: '50% 100%',
-              },
-            })
-            : h('span', { className: 'dsi-position-fallback' }, tr('station.' + tone)))
-        }),
+        sprites,
       )
     }
 
@@ -1631,6 +1693,9 @@ window.__ModuleLoader__.load({
       }))
       const [urls, setUrls] = useState(() => ({ ...((initial && initial.urls) || {}) }))
       const [mode, setMode] = useState('idle')
+      // Overall mode is the default: most position edits move one NPC's idle
+      // and working poses together.
+      const [group, setGroup] = useState(true)
       const [selected, setSelected] = useState(NPC_TONES[0])
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
@@ -1674,10 +1739,48 @@ window.__ModuleLoader__.load({
         })
       }
 
+      // Whole-NPC move: translate this station's idle and work slots by the
+      // same delta. The delta is clamped once for the pair, so one pose hitting
+      // an edge does not squeeze the relative offset between the two.
+      const moveNpcBoth = (dx, dy, tone, startSlots) => {
+        setDraft((current) => {
+          const base = startSlots || current.slots
+          const round = (value) => Math.round(value * 10) / 10
+          const slotAt = (phase) => (base[phase] && base[phase][tone])
+            || (base.idle && base.idle[tone])
+            || FALLBACK_MANIFEST.slots.idle[tone]
+          const idle = slotAt('idle')
+          const work = slotAt('work')
+          const minX = Math.max(2 - idle.left, 2 - work.left)
+          const maxX = Math.min(98 - idle.left, 98 - work.left)
+          const minY = Math.max(0 - idle.bottom, 0 - work.bottom)
+          const maxY = Math.min(70 - idle.bottom, 70 - work.bottom)
+          const shiftX = Math.min(maxX, Math.max(minX, round(dx)))
+          const shiftY = Math.min(maxY, Math.max(minY, round(dy)))
+          const slots = {
+            idle: { ...current.slots.idle },
+            work: { ...current.slots.work },
+          }
+          for (const phase of ['idle', 'work']) {
+            const slot = slotAt(phase)
+            slots[phase][tone] = {
+              ...slot,
+              left: round(slot.left + shiftX),
+              bottom: round(slot.bottom + shiftY),
+            }
+          }
+          return { ...current, slots }
+        })
+      }
+
       const nudgeStep = (event) => (event && event.shiftKey ? 2 : event && event.altKey ? 0.1 : 0.5)
       const nudgeBy = (dx, dy, event) => {
-        const slot = draft.slots[mode][selected] || draft.slots.idle[selected]
         const step = nudgeStep(event)
+        if (group) {
+          moveNpcBoth(dx * step, dy * step, selected)
+          return
+        }
+        const slot = draft.slots[mode][selected] || draft.slots.idle[selected]
         move(selected, {
           left: Math.round(Math.max(2, Math.min(98, slot.left + dx * step)) * 10) / 10,
           bottom: Math.round(Math.max(0, Math.min(70, slot.bottom + dy * step)) * 10) / 10,
@@ -1693,8 +1796,12 @@ window.__ModuleLoader__.load({
         if (!delta) return
         event.preventDefault()
         setSelected(tone)
-        const slot = draft.slots[mode][tone] || draft.slots.idle[tone]
         const step = nudgeStep(event)
+        if (group) {
+          moveNpcBoth(delta[0] * step, delta[1] * step, tone)
+          return
+        }
+        const slot = draft.slots[mode][tone] || draft.slots.idle[tone]
         move(tone, {
           left: Math.round(Math.max(2, Math.min(98, slot.left + delta[0] * step)) * 10) / 10,
           bottom: Math.round(Math.max(0, Math.min(70, slot.bottom + delta[1] * step)) * 10) / 10,
@@ -1784,8 +1891,18 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const images = {}
-      for (const tone of NPC_TONES) images[tone] = urls[tone + '.' + mode] || urls[tone + '.idle'] || ''
+      // In overall-move mode the canvas keeps the current phase solid and draws
+      // the opposite phase as a translucent ghost, so both slot sets stay
+      // visible while they move together.
+      const phase = mode
+      const locked = group
+      const idleImages = {}
+      const workImages = {}
+      for (const tone of NPC_TONES) {
+        idleImages[tone] = urls[tone + '.idle'] || ''
+        workImages[tone] = urls[tone + '.work'] || ''
+      }
+      const moveLabel = tr(group ? 'themeGroup' : 'station.' + selected)
 
       return h('div', { className: 'dsi-theme-editor' },
         h('div', { className: 'dsi-theme-head' },
@@ -1841,63 +1958,78 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsi-pos-tabs' },
             h('button', {
               type: 'button',
-              className: 'dsi-btn' + (mode === 'idle' ? ' is-active' : ''),
-              onClick: () => setMode('idle'),
+              className: 'dsi-btn' + (group ? ' is-active' : ''),
+              onClick: () => setGroup(true),
+            }, tr('themeGroup')),
+            h('button', {
+              type: 'button',
+              className: 'dsi-btn' + (!group && mode === 'idle' ? ' is-active' : ''),
+              onClick: () => {
+                setGroup(false)
+                setMode('idle')
+              },
             }, tr('themeIdle')),
             h('button', {
               type: 'button',
-              className: 'dsi-btn' + (mode === 'work' ? ' is-active' : ''),
-              onClick: () => setMode('work'),
+              className: 'dsi-btn' + (!group && mode === 'work' ? ' is-active' : ''),
+              onClick: () => {
+                setGroup(false)
+                setMode('work')
+              },
             }, tr('themeWork')),
           ),
           h(PositionEditor, {
             scene: urls.scene || '',
-            images,
+            idleImages,
+            workImages,
             slots: draft.slots,
             mode,
+            group,
             aspect: draft.aspect,
             tr,
             onChange: move,
+            onWholeChange: moveNpcBoth,
             npc: draft.npc,
             selected,
             onSelect: setSelected,
             onNudgeKey: nudgeKey,
           }),
           h('div', { className: 'dsi-nudge' },
-            h('span', { className: 'dsi-hint' }, tr('themeDrag')),
+            h('span', { className: 'dsi-hint' }, tr(group ? 'themeGroupHint' : 'themeDrag')),
             h('span', { className: 'dsi-nudge-keys' },
               h('button', {
                 type: 'button',
                 className: 'dsi-btn dsi-nudge-btn',
                 title: tr('themeNudgeLeft'),
-                'aria-label': tr('station.' + selected) + ' · ' + tr('themeNudgeLeft'),
+                'aria-label': moveLabel + ' · ' + tr('themeNudgeLeft'),
                 onClick: (event) => nudgeBy(-1, 0, event),
               }, '←'),
               h('button', {
                 type: 'button',
                 className: 'dsi-btn dsi-nudge-btn',
                 title: tr('themeNudgeUp'),
-                'aria-label': tr('station.' + selected) + ' · ' + tr('themeNudgeUp'),
+                'aria-label': moveLabel + ' · ' + tr('themeNudgeUp'),
                 onClick: (event) => nudgeBy(0, 1, event),
               }, '↑'),
               h('button', {
                 type: 'button',
                 className: 'dsi-btn dsi-nudge-btn',
                 title: tr('themeNudgeDown'),
-                'aria-label': tr('station.' + selected) + ' · ' + tr('themeNudgeDown'),
+                'aria-label': moveLabel + ' · ' + tr('themeNudgeDown'),
                 onClick: (event) => nudgeBy(0, -1, event),
               }, '↓'),
               h('button', {
                 type: 'button',
                 className: 'dsi-btn dsi-nudge-btn',
                 title: tr('themeNudgeRight'),
-                'aria-label': tr('station.' + selected) + ' · ' + tr('themeNudgeRight'),
+                'aria-label': moveLabel + ' · ' + tr('themeNudgeRight'),
                 onClick: (event) => nudgeBy(1, 0, event),
               }, '→'),
             ),
           ),
         ),
-        h('span', { className: 'dsi-hint' }, tr('themeStations') + ' · ' + tr(mode === 'idle' ? 'themeIdle' : 'themeWork')),
+        h('span', { className: 'dsi-hint' }, tr('themeStations') + ' · '
+          + tr(group ? 'themeGroup' : mode === 'work' ? 'themeWork' : 'themeIdle')),
         h('div', { className: 'dsi-tone-grid' },
           NPC_TONES.map((tone) => h('div', { key: tone, className: 'dsi-tone-row' },
             h('span', { className: 'dsi-tone-name' }, tr('station.' + tone)),
@@ -1925,21 +2057,23 @@ window.__ModuleLoader__.load({
               min: 0.3,
               max: 3,
               step: 0.01,
-              value: (draft.npc[tone] && draft.npc[tone][mode] && draft.npc[tone][mode].scale) || 1,
+              value: (draft.npc[tone] && draft.npc[tone][phase] && draft.npc[tone][phase].scale) || 1,
               title: tr('themeScale') + ' · 1%',
-              'aria-label': tr('station.' + tone) + ' · ' + tr(mode === 'idle' ? 'themeIdle' : 'themeWork') + ' · ' + tr('themeScale'),
+              disabled: locked,
+              'aria-label': tr('station.' + tone) + ' · ' + tr(phase === 'idle' ? 'themeIdle' : 'themeWork') + ' · ' + tr('themeScale'),
               onChange: (event) => {
                 const value = Number(event.target.value)
-                if (Number.isFinite(value) && value > 0) setNpc(tone, mode, { scale: Math.round(value * 100) / 100 })
+                if (Number.isFinite(value) && value > 0) setNpc(tone, phase, { scale: Math.round(value * 100) / 100 })
               },
             }),
             h('button', {
               type: 'button',
-              className: 'dsi-btn dsi-flip' + (draft.npc[tone] && draft.npc[tone][mode] && draft.npc[tone][mode].flip ? ' is-active' : ''),
+              className: 'dsi-btn dsi-flip' + (draft.npc[tone] && draft.npc[tone][phase] && draft.npc[tone][phase].flip ? ' is-active' : ''),
               title: tr('themeFlip'),
-              'aria-label': tr('station.' + tone) + ' · ' + tr(mode === 'idle' ? 'themeIdle' : 'themeWork') + ' · ' + tr('themeFlip'),
-              'aria-pressed': draft.npc[tone] && draft.npc[tone][mode] && draft.npc[tone][mode].flip ? 'true' : 'false',
-              onClick: () => setNpc(tone, mode, { flip: !(draft.npc[tone] && draft.npc[tone][mode] && draft.npc[tone][mode].flip) }),
+              disabled: locked,
+              'aria-label': tr('station.' + tone) + ' · ' + tr(phase === 'idle' ? 'themeIdle' : 'themeWork') + ' · ' + tr('themeFlip'),
+              'aria-pressed': draft.npc[tone] && draft.npc[tone][phase] && draft.npc[tone][phase].flip ? 'true' : 'false',
+              onClick: () => setNpc(tone, phase, { flip: !(draft.npc[tone] && draft.npc[tone][phase] && draft.npc[tone][phase].flip) }),
             }, '⇋'),
           )),
         ),

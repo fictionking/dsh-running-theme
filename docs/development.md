@@ -16,7 +16,7 @@
 | `client.js` | 全部 UI、插槽注册与 DOM 装饰（约 2000 行，单文件） |
 | `locale/{zh,en}.json` | 插件管理页的标题与描述 |
 | `icon.svg` / `assets/icon-180.png` | 插件图标 / 市场卡片位图 |
-| `test/render.test.mjs` | 15 条 DOM/SSR 断言 |
+| `test/render.test.mjs` | 17 条 DOM/SSR 断言 |
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/deploy.mjs` | `npm pack` → 装到 `~/.dsh/plugins/...` → 重指 profile |
 | `scripts/preview.mjs` | 生成 `out/preview*.html`（可用无头 Chrome 截图） |
@@ -95,7 +95,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 ## 主题界面
 
 - 首页：当前主题预览 + 更换 / 新建；更换列表里点卡片即启用；打开页面时 `refreshThemes()` 重拉一次 registry。
-- 新建/编辑在浮层里：站位可以用鼠标拖；点选角色（canvas 里点一下，或 Tab 聚焦）后用提示行上的 `← ↑ ↓ →` 按钮微调，单击 0.5%、按住 Shift 2%、Alt 0.1%，坐标写回 `slots`；选择主题是单列大预览；演示 `useThemeDemo` 每 4000ms 切一个工位（idle → work，正好播完 2 轮 2 秒动画），编辑器里点「演示」才播草稿。
+- 新建/编辑在浮层里：站位可以用鼠标拖；点选角色（canvas 里点一下，或 Tab 聚焦）后用提示行上的 `← ↑ ↓ →` 按钮微调，单击 0.5%、按住 Shift 2%、Alt 0.1%，坐标写回 `slots`；「整体」分页排在「空闲 / 干活」之前且是默认分页，选中某个角色后拖动或按微调键会把这个角色的空闲与干活站位**一起平移**，一次算出的位移对该角色的两组坐标统一生效，相对间距不变（当前相位保持实心、另一相位以半透明参照显示；该分页下缩放/反转不可编辑，仍按空闲/干活分别设置）。选择主题是单列大预览；演示 `useThemeDemo` 每 4000ms 切一个工位（idle → work，正好播完 2 轮 2 秒动画），编辑器里点「演示」才播草稿。
 - 每个 NPC 行末有缩放（数字输入，原生上下箭头，1% 一步）和左右反转（⇋）两个控件，作用于**当前「空闲 / 干活」分页**——两张图各有独立的值。编辑器、预览和横幅共用同一套 CSS transform（以脚底为原点、不裁切）。**保存时只把值写进 `theme.json` 的 `npc`，不改写图片**：在画布里重绘会在放大时裁掉超出画布的部分，所以一律渲染时应用——动图和静态图表现一致，放大也不会缺胳膊少腿。头像不做变换（它是列表里的圆形小像，跟随的是同一张图）。
 - 保存：客户端把图片统一转 WebP（动图原样保留）后 base64 上传，Host 写到 `~/.dsh/inline-studio/themes/user-<timestamp>/`。
 
@@ -126,7 +126,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 ## 验证
 
 ```bash
-npm test        # 12 条断言：优先级、点击展开、失败/准备中、子调用、思考正文、banner 与 portal 清理、主题页
+npm test        # 17 条断言：优先级、点击展开、失败/准备中、子调用、思考正文、banner 与 portal 清理、主题页、整体
 npm run preview # 生成 out/preview*.html，可再用无头 Chrome 截图
 ```
 

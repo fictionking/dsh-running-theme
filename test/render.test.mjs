@@ -40,6 +40,8 @@ const ZH = {
   themeStop: '停止',
   themeIdle: '空闲',
   themeWork: '干活',
+  themeGroup: '整体',
+  themeGroupHint: '拖动某个角色，把它的空闲与干活一起平移、相对位置保持不变；另一套站位错开时以半透明显示。',
   themeClose: '关闭',
   themeEdit: '编辑',
   themeCopyEdit: '复制并编辑',
@@ -461,6 +463,8 @@ test('saving a new theme sends the picked scene and webp asset paths', async () 
     await act(async () => {
       Simulate.change(name, { target: { value: '测试主题' } })
     })
+    await click([...doc.querySelectorAll('.dsi-theme-editor .dsi-pos-tabs button')]
+      .find((node) => node.textContent === '空闲'))
 
     const sceneInput = doc.querySelector('.dsi-theme-editor input[type=file]')
     assert.ok(sceneInput, 'background picker exists')
@@ -664,6 +668,8 @@ test('uploads are never rewritten; the transform lives in theme.json', async () 
     }
     const button = (label) => [...doc.querySelectorAll('button')].find((node) => node.textContent === label)
     await click(button('新建主题'))
+    await click([...doc.querySelectorAll('.dsi-theme-editor .dsi-pos-tabs button')]
+      .find((node) => node.textContent === '空闲'))
 
     const name = doc.querySelector('.dsi-theme-editor input.dsi-input')
     await act(async () => { Simulate.change(name, { target: { value: '动图主题' } }) })
@@ -740,6 +746,193 @@ test('uploads are never rewritten; the transform lives in theme.json', async () 
     globalThis.URL = previous.url
     globalThis.Image = previous.image
     globalThis.FileReader = previous.fileReader
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
+})
+
+test('whole mode moves one NPC’s idle and work slots together', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    fetch: globalThis.fetch,
+    url: globalThis.URL,
+    image: globalThis.Image,
+    fileReader: globalThis.FileReader,
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  dom.window.URL.createObjectURL = () => 'blob:preview'
+  dom.window.URL.revokeObjectURL = () => {}
+  globalThis.URL = dom.window.URL
+  globalThis.Image = dom.window.Image
+  globalThis.FileReader = dom.window.FileReader
+
+  let posted = null
+  globalThis.fetch = async (url, options = {}) => {
+    if (options.method === 'POST') posted = JSON.parse(options.body)
+    return { ok: true, json: async () => ({ rev: 7, active: 'cozy-town', themes: {} }) }
+  }
+
+  try {
+    const doc = dom.window.document
+    const container = doc.createElement('div')
+    doc.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(React.createElement(Studio, { view: 'page', t }))
+    })
+
+    const click = async (element) => {
+      await act(async () => {
+        element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      })
+    }
+    const byText = (text) => [...doc.querySelectorAll('button')].find((node) => node.textContent === text)
+
+    await click(byText('新建主题'))
+    const tabs = () => [...doc.querySelectorAll('.dsi-theme-editor .dsi-pos-tabs button')]
+    assert.ok(tabs()[0].classList.contains('is-active'), '整体 is the default tab')
+    assert.equal(tabs()[1].classList.contains('is-active'), false)
+    const name = doc.querySelector('.dsi-theme-editor input.dsi-input')
+    await act(async () => { Simulate.change(name, { target: { value: '整体主题' } }) })
+    const sceneInput = doc.querySelector('.dsi-theme-editor input[type=file]')
+    const scene = new dom.window.File([new Uint8Array([1, 2, 3])], 'scene.webp', { type: 'image/webp' })
+    await act(async () => { Simulate.change(sceneInput, { target: { files: [scene] } }) })
+
+    // Give the first station both poses so the group view can show its ghost.
+    const row = doc.querySelectorAll('.dsi-theme-editor .dsi-tone-row')[0]
+    const poseInputs = row.querySelectorAll('input[type=file]')
+    const idle = new dom.window.File([new Uint8Array([4, 5, 6])], 'think-idle.webp', { type: 'image/webp' })
+    const work = new dom.window.File([new Uint8Array([7, 8, 9])], 'think-work.webp', { type: 'image/webp' })
+    await act(async () => { Simulate.change(poseInputs[0], { target: { files: [idle] } }) })
+    await act(async () => { Simulate.change(poseInputs[1], { target: { files: [work] } }) })
+
+    assert.deepEqual(tabs().map((node) => node.textContent), ['整体', '空闲', '干活'], 'the whole-NPC tab comes first')
+
+    const nudge = async (label) => {
+      const button = [...doc.querySelectorAll('.dsi-nudge-btn')].find((node) => node.textContent === label)
+      await click(button)
+    }
+
+    // First move only the working pose of the selected station, so the two
+    // phases start offset from each other.
+    await click(tabs().find((node) => node.textContent === '干活'))
+    await nudge('→')
+    await nudge('→')
+    await nudge('→')
+
+    await click(tabs().find((node) => node.textContent === '整体'))
+    const ghost = doc.querySelector('.dsi-position-npc.is-ghost')
+    assert.ok(ghost, 'the opposite phase is shown as a ghost')
+    assert.equal(ghost.style.left, '7%', 'the idle ghost has not moved yet')
+    const mainNpc = [...doc.querySelectorAll('.dsi-position-npc')].find((node) => !node.classList.contains('is-ghost'))
+    assert.equal(mainNpc.style.left, '8.5%', 'the working pose stays the solid layer')
+
+    await nudge('→')
+    await nudge('↑')
+    assert.equal(mainNpc.style.left, '9%', 'the working pose follows the group')
+    assert.equal(mainNpc.style.bottom, '8.5%')
+    assert.equal(ghost.style.left, '7.5%', 'the idle pose follows by the same delta')
+    assert.equal(ghost.style.bottom, '8.5%')
+
+    const save = byText('themeSave')
+    await act(async () => {
+      save.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    assert.ok(posted, 'theme was posted')
+    assert.deepEqual(posted.manifest.slots.idle.think, { left: 7.5, bottom: 8.5, height: 40 })
+    assert.deepEqual(posted.manifest.slots.work.think, { left: 9, bottom: 8.5, height: 40 })
+    assert.equal(posted.manifest.slots.idle.shell.left, 19, 'the other stations stay put')
+    assert.equal(posted.manifest.slots.work.shell.left, 19, 'the other stations stay put in both phases')
+    assert.equal(
+      posted.manifest.slots.work.think.left - posted.manifest.slots.idle.think.left,
+      1.5,
+      'the offset between idle and work is preserved',
+    )
+
+    await act(async () => { root.unmount() })
+  } finally {
+    dom.window.URL.createObjectURL = undefined
+    dom.window.URL.revokeObjectURL = undefined
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    globalThis.fetch = previous.fetch
+    globalThis.URL = previous.url
+    globalThis.Image = previous.image
+    globalThis.FileReader = previous.fileReader
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
+})
+
+test('whole mode clamps one NPC at the edge without squeezing its two poses', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    fetch: globalThis.fetch,
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({ rev: 8, active: 'cozy-town', themes: {} }),
+  })
+
+  try {
+    const doc = dom.window.document
+    const container = doc.createElement('div')
+    doc.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(React.createElement(Studio, { view: 'page', t }))
+    })
+    const click = async (element, modifiers = {}) => {
+      await act(async () => {
+        element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, ...modifiers }))
+      })
+    }
+    await click([...doc.querySelectorAll('button')].find((node) => node.textContent === '新建主题'))
+    await click([...doc.querySelectorAll('.dsi-pos-tabs button')].find((node) => node.textContent === '整体'))
+
+    // Select the rightmost station (starts at 91 %), then ask for +8 %.
+    // It can only advance 7 % before hitting 98 %; nobody else moves.
+    const nodes = [...doc.querySelectorAll('.dsi-position-npc')]
+    await act(async () => {
+      nodes[7].dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 }))
+    })
+    const right = [...doc.querySelectorAll('.dsi-nudge-btn')].find((node) => node.textContent === '→')
+    for (let index = 0; index < 4; index += 1) await click(right, { shiftKey: true })
+
+    assert.equal(nodes[7].style.left, '98%', 'the selected station stops at the edge')
+    assert.equal(nodes[7].style.bottom, '8%', 'vertical positions are untouched')
+    assert.equal(nodes[0].style.left, '7%', 'the other stations stay put')
+    const after = [...doc.querySelectorAll('.dsi-position-npc')]
+    assert.equal(
+      Number.parseFloat(after[7].style.left) - Number.parseFloat(after[0].style.left),
+      91,
+      'spacing to the other stations survives the clamp',
+    )
+
+    await act(async () => { root.unmount() })
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    globalThis.fetch = previous.fetch
     if (previous.navigator === undefined) delete globalThis.navigator
     else Object.defineProperty(globalThis, 'navigator', previous.navigator)
   }
