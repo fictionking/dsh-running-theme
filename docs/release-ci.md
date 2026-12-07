@@ -66,7 +66,7 @@ npm error code EOTP  This operation requires a one-time password.
 | `tag matches package.json` | 只在 tag 触发时跑；tag 和版本号不一致直接失败，避免发错版本 |
 | `diagnostics` | 打印 node/npm 版本和 OIDC 环境变量是否存在，排障用；不打印任何密钥 |
 | `use the public registry without a token` | 显式设置 registry，并删掉任何残留的 `_authToken` 配置，确保 npm 走 OIDC |
-| `npm ci` / `npm test` | 依赖安装与 17 条断言；测试不过不发布 |
+| `npm ci` / `npm test` | 依赖安装与 18 条断言；测试不过不发布 |
 | `npm publish --access public` | 关键一步：`id-token: write` 让 npm 拿到 GitHub 的 OIDC token，自动交换成短期发布凭证；公开仓库 + 公开包时 provenance 自动生成 |
 | `publish the GitHub release` | 等 registry 的 tarball 可用（最多 10×15s，npm 常常滞后几分钟）→ 用脚本生成 notes → release 不存在就 `gh release create`，已存在就 `upload --clobber`（幂等，重跑安全） |
 

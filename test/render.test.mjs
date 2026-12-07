@@ -282,6 +282,7 @@ test('live running row is replaced by a row of workstation banners', async () =>
     assert.equal(stations.find((node) => node.getAttribute('data-station') === 'read').getAttribute('data-active'), 'false')
     assert.ok(host.querySelector('.dsi-station-clock'), 'elapsed clock survives')
     assert.ok(host.querySelector('.native-running'), 'native text stays in the DOM, hidden by CSS')
+    assert.equal(host.querySelector('[data-dsi-running-body]').id, 'dsi-running-main', 'scene host id out-ranks third-party row styles')
 
     const thinkingOnly = {
       timeline: { turns: new Map([[7, { turn: 7, status: 'open', start: { time: startedAt } }]]) },
@@ -304,6 +305,17 @@ test('live running row is replaced by a row of workstation banners', async () =>
     if (previous.navigator === undefined) delete globalThis.navigator
     else Object.defineProperty(globalThis, 'navigator', previous.navigator)
   }
+})
+
+
+test('running row yields to eva’s indicator and takes it back when off', () => {
+  const source = readFileSync(bundlePath, 'utf8')
+  // EVA's「运行提示」marks the row with data-eva-running and hides every direct
+  // child; we must let it own the row instead of fighting it back.
+  assert.match(source, /\[data-chat-running\]\[data-eva-running\]>#dsi-running-main\{display:none!important\}/)
+  // With EVA's indicator off the marker disappears and the scene owns the row again.
+  assert.match(source, /\[data-chat-running\]:not\(\[data-eva-running\]\)>#dsi-running-main\{display:block!important\}/)
+  assert.match(source, /\[data-chat-running\]\[data-dsi-running\]:not\(\[data-eva-running\]\)>\*:not\(\[data-dsi-running-body\]\)\{display:none!important\}/)
 })
 
 

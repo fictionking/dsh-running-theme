@@ -195,7 +195,15 @@ window.__ModuleLoader__.load({
 .dsi-reason-title{font-size:var(--dsh-content-font-size-secondary, 13px);line-height:20px;font-weight:500}
 .dsi-raw{margin:0;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:var(--dsh-content-font-size-secondary, 13px);line-height:1.6;opacity:.82}
 [data-chat-running][data-dsi-running]{display:block!important;min-height:0}
-[data-chat-running][data-dsi-running]>*:not([data-dsi-running-body]){display:none!important}
+/* 运行行同一时间只归一个插件。dsh-theme-eva 的「运行提示」开启时会写
+   data-eva-running，并用
+   [data-chat-running][data-eva-running]>:not([data-eva-running-status]):not([role="status"])
+   （0,4,0，!important）隐藏所有直接子节点；此时场景整体让位，也**不再**反过来藏
+   EVA 的电源计时条。关掉「运行提示」后该属性消失，下面的规则重新生效，
+   场景回到这一行。 */
+[data-chat-running][data-dsi-running]:not([data-eva-running])>*:not([data-dsi-running-body]){display:none!important}
+[data-chat-running]:not([data-eva-running])>#dsi-running-main{display:block!important}
+[data-chat-running][data-eva-running]>#dsi-running-main{display:none!important}
 .dsi-modal-backdrop{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.45)}
 .dsi-modal{width:min(1080px, 96vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.3));background:var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1, #202024));color:var(--dsw-alias-label-primary, inherit);box-shadow:0 18px 60px rgba(0,0,0,.35)}
 .dsi-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -1146,6 +1154,7 @@ window.__ModuleLoader__.load({
             return
           }
           const body = document.createElement('div')
+          body.id = 'dsi-running-main'
           body.setAttribute('data-dsi-running-body', '')
           host.setAttribute('data-dsi-running', '')
           host.appendChild(body)

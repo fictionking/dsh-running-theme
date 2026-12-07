@@ -16,7 +16,7 @@
 | `client.js` | 全部 UI、插槽注册与 DOM 装饰（约 2000 行，单文件） |
 | `locale/{zh,en}.json` | 插件管理页的标题与描述 |
 | `icon.svg` / `assets/icon-180.png` | 插件图标 / 市场卡片位图 |
-| `test/render.test.mjs` | 17 条 DOM/SSR 断言 |
+| `test/render.test.mjs` | 18 条 DOM/SSR 断言 |
 | `test/fixtures/tool-blocks.json` | 从真实会话 JSONL 里摘出的 tool-result 块 |
 | `scripts/deploy.mjs` | `npm pack` → 装到 `~/.dsh/plugins/...` → 重指 profile |
 | `scripts/preview.mjs` | 生成 `out/preview*.html`（可用无头 Chrome 截图） |
@@ -56,6 +56,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 - 目标行是 ChatView 底部的 `RunningStatus`（`[data-chat-running]`，文案“正在深度求索中，用时 …”），**没有槽位**。
 - 做法：`conversation.composer.dock` 的静默条目读当前 turn 的 tool-call 节点，`createPortal` 到 `[data-chat-running]`；宿主加 `data-dsi-running`，原生子节点用 CSS 隐藏；turn 结束节点消失时 portal 自动卸载。
 - 这是 **DOM 契约**（`data-chat-running`），不是 slot 契约。DSH 改这段渲染要回来改 `useRunningHost()`。
+- 运行行同一时间只归一个插件。dsh-theme-eva 的「运行提示」开启时会在 `[data-chat-running]` 写 `data-eva-running`，并用 `[data-chat-running][data-eva-running]>:not([data-eva-running-status]):not([role="status"])`（0,4,0，`!important`）藏掉所有直接子节点；本插件检测到该属性就整体让位（场景 `#dsi-running-main` 不显示，也不反向藏 EVA 的电源计时条）。关掉「运行提示」后属性消失，`:not([data-eva-running])` 的规则重新生效，场景回到这一行。两套都挂在同一块 DOM 上，只能二选一，不能同屏。
 - 8 个工位常驻，按节点映射：`message.stepProcess.thinking` → think；`bash/pwsh/terminal/run_code` → shell；`read/read_image` → read；`write/edit` → write；`grep/glob/inspect` → search；`web_search/web_fetch` → web；`subagent/*` → agent；`todo/goal/plan` → plan；其余 → `工具`。没有工具在跑时 think 值班。
 - 场景存在时用 `RunningScene`（背景 `<img>` + 8 个 NPC）；没有场景才回退到旧的工位胶囊行（带标签/计数/计时）。
 
@@ -122,11 +123,12 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 - 思考正文在当前 profile 被 `@deepseek-ai/dsh-experimental-cot-translation-bundle` 的 0 号占位遮住（有意让位）；停用那个 bundle 后本插件正文才生效。折叠时的预览行始终是原生文本。
 - Slots inspector 里所有 client 包的 registrant 都显示为 `WC`，不能靠它区分插件，要看优先级和实际渲染。
 - 详情卡是自绘，不是 ui-tool 原生卡（原因见上）。
+- 与 dsh-theme-eva 的「运行提示」互斥：EVA 开启时运行行显示内部电源计时、本插件场景隐藏；关掉「运行提示」即回到本插件。
 
 ## 验证
 
 ```bash
-npm test        # 17 条断言：优先级、点击展开、失败/准备中、子调用、思考正文、banner 与 portal 清理、主题页、整体
+npm test        # 18 条断言：优先级、点击展开、失败/准备中、子调用、思考正文、banner 与 portal 清理、主题页、整体
 npm run preview # 生成 out/preview*.html，可再用无头 Chrome 截图
 ```
 
