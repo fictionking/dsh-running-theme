@@ -5,6 +5,7 @@
 ## 先读什么
 
 - 要改代码：先读 [`docs/development.md`](docs/development.md)——插槽、运行行 portal、主题系统、素材管线、已知限制都在那里。
+- 要发版：先读 [`docs/release-ci.md`](docs/release-ci.md)——CI 自动发布（OIDC trusted publishing）的配置、逐段说明与排障记录。
 - README 面向普通用户，只写功能，不要往里塞实现细节。
 
 一句话架构：纯客户端从 Chat Node Store 读对话；`client.js` 承担全部 UI 与插槽；`index.js`（Host）只提供主题注册表和主题文件路由，不落对话快照。
@@ -39,6 +40,7 @@ npm view @fictionking/dsh-running-theme version   # 10. 确认线上版本
 
 - 第 9 步的 tgz 由 CI 直接从 registry 拉取，保证 Release 附件和 npm 上是**同一份文件**；notes 用 `scripts/release-notes.mjs` 从 `CHANGELOG.md` 对应小节生成。手动兜底时也可以本地跑同样的两步。
 - **发布走 CI**：`.github/workflows/release.yml` 在 tag 推送时用 OIDC trusted publishing 发布，不存任何 npm token；前提是在 npm 包设置里配好 Trusted publisher（GitHub Actions · fictionking/dsh-running-theme · release.yml）。MVP 也可以先 `npm publish --otp=…` 手动发。
+- 配置细节、踩坑记录和验收清单都在 [`docs/release-ci.md`](docs/release-ci.md)。
 - 条目已经收录进 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（`data/plugins/fictionking__dsh-running-theme.yml`）；改描述/分类时去那边提 PR，只改自己这一条。
 
 ## 部署方式
