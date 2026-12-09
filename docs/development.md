@@ -83,7 +83,8 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 
 - 目录：`assets/themes/<id>/` = `theme.json` + `scene.webp` + `idle/` `work/` `heads/` `heads-work/`。素材 PNG / WebP 都行，动画可选；`.webp` 缺失时 `<img>` onError 自动回退 `.png`，反之亦然。
 - `theme.json`：多语言 `name`/`description`、`default`、`scene`、`aspect`、`assets`（`{tone}` 模板）、`slots.idle` / `slots.work`（8 个工位的 `left` 中心 / `bottom` 脚底 / `height`，都是百分比）。
-- Host 路由（`/inline-studio` 前缀）：
+- Host 路由（`/inline-studio` 前缀）全部先过 `gate.js` 的请求门禁：用宿主的 `connection.requestRejection`（0.2.2）或 `connection.admit`（0.2.3+）做 Host/Origin 与浏览器登录校验，被拒回 401/403/503；宿主没有 `connection` 时只允许回环地址（`fallbackGate`），不再裸奔。
+- 具体路由：
   - `GET /registry` 合并包内主题与用户主题，返回 `{ rev, active, themes }`
   - `POST /themes` 保存界面里新建/编辑的主题（Origin 校验 + 64MB 上限 + 临时目录原子替换）
   - `POST /copy` 复制内置主题成可编辑副本；`POST /delete` 删除用户主题

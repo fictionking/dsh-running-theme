@@ -1,6 +1,6 @@
 {
   "name": "@fictionking/dsh-running-theme",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Theme the DSH chat running row and process rows with a town scene and NPC avatars",
   "keywords": [
     "dsh",
@@ -40,6 +40,7 @@
   "files": [
     "index.js",
     "client.js",
+    "gate.js",
     "cordis.patch.yml",
     "theme-registry.js",
     "locale/*.json",

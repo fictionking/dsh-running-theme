@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildThemeRegistry } from './theme-registry.js'
+import { createRequestGate, fallbackGate, refusalMessage } from './gate.js'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const USER_ROOT = join(homedir(), '.dsh', 'inline-studio')
@@ -20,8 +21,12 @@ const CONTENT_TYPES = {
 
 const TONE_KEYS = ['think', 'shell', 'read', 'write', 'search', 'web', 'agent', 'plan']
 
+/** Host context, kept so each request can resolve the live `connection` service. */
+let hostContext = null
+
 /** Host half: theme registry + saving UI-created themes under ~/.dsh/inline-studio. */
 export function apply(ctx) {
+  hostContext = ctx
   try {
     buildThemeRegistry()
   } catch (error) {
@@ -271,7 +276,24 @@ function serveFile(request, response, pathname) {
   response.end(readFileSync(file))
 }
 
+/**
+ * Ask the host whether this request may proceed. `connection` is resolved per
+ * request because the host provides it only after its own async init; hosts
+ * without it fall back to a loopback-only gate instead of opening the routes.
+ */
+function gateStatus(request) {
+  const connection = typeof hostContext?.get === 'function' ? hostContext.get('connection') : undefined
+  return connection === undefined
+    ? fallbackGate(request)
+    : createRequestGate(connection)(request)
+}
+
 async function handle(request, response) {
+  const refusal = gateStatus(request)
+  if (typeof refusal === 'number') {
+    json(response, refusal, { error: refusalMessage(refusal) })
+    return
+  }
   let pathname = '/'
   try {
     pathname = new URL(request.url ?? '/', 'http://localhost').pathname
