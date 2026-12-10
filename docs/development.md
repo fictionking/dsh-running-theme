@@ -117,6 +117,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 `assets/screenshots/*.png` 是插件市场的封面与详情图，仓库根目录的 `screenshots.json` 声明它们。市场构建脚本从插件自己仓库的 `HEAD` 读这个文件，路径相对仓库根，最多 8 张。
 
 - 主题类条目的封面只用第一张，而且是 16:10 的一块大图；超过 3.2:1 的图会被市场丢掉（README 里 1024×200 的演示条因此不能当封面）。
+- 目前三张：小镇工坊运行行（封面）、办公室运行行、工具行展开态。脚本用假的主题注册表把 `client.js` 各启一份，分别渲染两套内置主题。
 - `npm run shots` 用真实组件（运行行、工具行、展开态）渲染 `out/market-*.html`，再调无头 Chrome 截成 1600×1000 PNG。文案是演示用的，图里不出现本机绝对路径。
 - 市场每天 02:23 UTC 重建，作者自己的 `screenshots.json` 优先于市场仓库里的 `data/screenshots.json`；发布出来的图片地址会带 ETag 版本号，换图保持文件名不变也会刷新。
 

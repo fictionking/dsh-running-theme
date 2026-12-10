@@ -30,26 +30,59 @@ const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..')
 const fixture = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'tool-blocks.json'), 'utf8'))
 
-let definition
-globalThis.window = { __ModuleLoader__: { load(value) { definition = value } } }
-await import(pathToFileURL(join(root, 'client.js')).href + `?shots=${Date.now()}`)
-const bundleRequire = (id) => require(id)
-bundleRequire.asset = (reference) => {
-  const relative = reference
-    .replace(/^plugins\/(?:@local\/dsh-inline-studio|@fictionking\/dsh-running-theme)\//, '')
-    .split('?')[0]
-  return 'data:image/webp;base64,' + readFileSync(join(root, relative)).toString('base64')
+/**
+ * Boot one isolated copy of `client.js` with a fake theme registry, so both
+ * built-in themes can be shot in the same run. Each copy keeps its own module
+ * state (`themeState`), which is how the banner knows which scene to paint.
+ */
+async function boot(active) {
+  let definition
+  const previousWindow = globalThis.window
+  globalThis.window = { __ModuleLoader__: { load(value) { definition = value } } }
+  const registry = {
+    rev: 7,
+    active,
+    themes: {
+      'cozy-town': { kind: 'builtin', base: 'themes/cozy-town/', manifest: manifests['cozy-town'] },
+      office: { kind: 'builtin', base: 'themes/office/', manifest: manifests.office },
+    },
+  }
+  globalThis.fetch = async () => ({ ok: true, json: async () => registry })
+  try {
+    await import(pathToFileURL(join(root, 'client.js')).href + `?shots=${active}-${Date.now()}`)
+    const bundleRequire = (id) => require(id)
+    bundleRequire.asset = (reference) => {
+      const relative = reference
+        .replace(/^plugins\/(?:@local\/dsh-inline-studio|@fictionking\/dsh-running-theme)\//, '')
+        .split('?')[0]
+      const mime = relative.endsWith('.png') ? 'image/png' : 'image/webp'
+      return `data:${mime};base64,` + readFileSync(join(root, relative)).toString('base64')
+    }
+    const mod = definition.factory(bundleRequire)
+    const registrations = []
+    mod.apply({
+      effect(fn) { fn() },
+      locale: { register() { return () => {} } },
+      slots: {
+        inject(_key, callback) { callback() },
+        register(options, component) { registrations.push({ options, component }) },
+      },
+    })
+    // loadThemes() resolves after apply; give its promise a turn to land.
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    return {
+      Tool: registrations.find((row) => row.options.key === 'tool-call').component,
+      Banner: registrations.find((row) => row.options.id === 'dsh-inline-studio-running').component,
+    }
+  } finally {
+    globalThis.window = previousWindow
+  }
 }
-const mod = definition.factory(bundleRequire)
-const registrations = []
-mod.apply({
-  effect(fn) { fn() },
-  locale: { register() { return () => {} } },
-  slots: {
-    inject(_key, callback) { callback() },
-    register(options, component) { registrations.push({ options, component }) },
-  },
-})
+
+const manifests = Object.fromEntries(['cozy-town', 'office'].map((id) => [
+  id,
+  JSON.parse(readFileSync(join(root, 'assets', 'themes', id, 'theme.json'), 'utf8')),
+]))
 
 const t = (key) => ({
   tool: '工具调用',
@@ -75,9 +108,6 @@ const t = (key) => ({
   'station.plan': '计划',
 }[key] || key)
 
-const Tool = registrations.find((row) => row.options.key === 'tool-call').component
-const Banner = registrations.find((row) => row.options.id === 'dsh-inline-studio-running').component
-
 const props = (block) => ({
   node: { data: { root: block } },
   t,
@@ -85,7 +115,7 @@ const props = (block) => ({
   inspectCall() {},
 })
 
-const render = (block) => renderToStaticMarkup(React.createElement(Tool, props(block)))
+const render = (Tool, block) => renderToStaticMarkup(React.createElement(Tool, props(block)))
 
 /** Repo-relative paths in the fixtures point at the pre-rename directory. */
 const retarget = (text) => text.replaceAll('/Users/wjn/code/dsh-inline-studio', '/Users/wjn/code/dsh-running-theme')
@@ -118,7 +148,7 @@ const grepBlock = {
 }
 
 /** Mount one tool row in jsdom, click its chip, and return the expanded markup. */
-async function renderExpanded(block) {
+async function renderExpanded(Tool, block) {
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { pretendToBeVisual: true })
   const previous = {
     window: globalThis.window,
@@ -149,7 +179,7 @@ async function renderExpanded(block) {
 }
 
 /** Render the running row against a fake open turn and return its host markup. */
-async function renderBanner() {
+async function renderBanner(Banner) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
   const previous = {
     window: globalThis.window,
@@ -212,11 +242,15 @@ async function renderBanner() {
   }
 }
 
-const banner = await renderBanner()
-const bash = render(bashBlock)
-const read = render(readBlock)
-const grep = render(grepBlock)
-const expanded = await renderExpanded(bashBlock)
+const cozy = await boot('cozy-town')
+const bash = render(cozy.Tool, bashBlock)
+const read = render(cozy.Tool, readBlock)
+const grep = render(cozy.Tool, grepBlock)
+const expanded = await renderExpanded(cozy.Tool, bashBlock)
+const bannerCozy = await renderBanner(cozy.Banner)
+
+const office = await boot('office')
+const bannerOffice = await renderBanner(office.Banner)
 
 const frame = (title, conversation, { width = 1520, height = null } = {}) => `<!doctype html>
 <html lang="zh"><head><meta charset="utf-8"><title>${title}</title><style>
@@ -272,7 +306,15 @@ const scenePage = frame('running scene', `
     <div class="bubble">那把两套主题的演示重新录一遍。</div>
     <div class="say">先跑测试，确认主题素材没被改坏。</div>
     <div class="tools">${read}${grep}${bash}</div>
-    <div class="scene">${banner}</div>`)
+    <div class="scene">${bannerCozy}</div>`)
+
+const officePage = frame('office theme', `
+    <div class="bubble">另一套办公室主题也是内置的？换过去头像会跟着变吗？</div>
+    <div class="say">内置的。主题页点「使用」，场景、站位和工具行头像一起换。</div>
+    <div class="bubble">那两套都截一张放进市场吧。</div>
+    <div class="say">截图脚本会分别渲染两套主题。</div>
+    <div class="tools">${read}${grep}${bash}</div>
+    <div class="scene">${bannerOffice}</div>`)
 
 const toolsPage = frame('tool rows', `
     <div class="bubble">跑一遍测试，把失败的那几条贴给我。</div>
@@ -282,6 +324,7 @@ const toolsPage = frame('tool rows', `
 const outDir = join(root, 'out')
 mkdirSync(outDir, { recursive: true })
 writeFileSync(join(outDir, 'market-scene.html'), scenePage)
+writeFileSync(join(outDir, 'market-office.html'), officePage)
 writeFileSync(join(outDir, 'market-tools.html'), toolsPage)
 
 const chrome = process.env.CHROME
@@ -289,7 +332,7 @@ const chrome = process.env.CHROME
       '/Applications/Chromium.app/Contents/MacOS/Chromium',
       '/usr/bin/google-chrome', '/usr/bin/chromium'].find((candidate) => existsSync(candidate))
 if (!chrome) {
-  console.log('no Chrome found; wrote out/market-scene.html and out/market-tools.html')
+  console.log('no Chrome found; wrote out/market-*.html')
   process.exit(0)
 }
 
@@ -297,6 +340,7 @@ const shotsDir = join(root, 'assets', 'screenshots')
 mkdirSync(shotsDir, { recursive: true })
 const shots = [
   ['market-scene.html', 'running-scene.png'],
+  ['market-office.html', 'running-scene-office.png'],
   ['market-tools.html', 'tool-rows.png'],
 ]
 for (const [page, file] of shots) {
