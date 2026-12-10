@@ -28,7 +28,8 @@
     "test": "node --test --test-force-exit test/*.test.mjs",
     "preview": "node scripts/preview.mjs",
     "themes": "node scripts/build-theme-registry.mjs",
-    "deploy": "node scripts/deploy.mjs"
+    "deploy": "node scripts/deploy.mjs",
+    "shots": "node scripts/market-shots.mjs"
   },
   "exports": {
     ".": "./index.js",

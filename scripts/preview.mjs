@@ -30,7 +30,7 @@ await import(pathToFileURL(join(root, 'client.js')).href + `?preview=${Date.now(
 // without a DSH asset server.
 const bundleRequire = (id) => require(id)
 bundleRequire.asset = (reference) => {
-  const relative = reference.replace(/^plugins\/@local\/dsh-inline-studio\//, '').split('?')[0]
+  const relative = reference.replace(/^plugins\/(?:@local\/dsh-inline-studio|@fictionking\/dsh-running-theme)\//, '').split('?')[0]
   return 'data:image/webp;base64,' + readFileSync(join(root, relative)).toString('base64')
 }
 const mod = definition.factory(bundleRequire)

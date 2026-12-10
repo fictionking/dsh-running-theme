@@ -112,6 +112,14 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 - 场景里 NPC 高度为场景高的 40%（`slots.height`），banner 高度随聊天宽度自适应。
 - `require.asset` 不存在（测试/预览）或图片 404 时，`Sprite` / `Avatar` 回退成原来的 SVG 小精灵。
 
+## 商店截图
+
+`assets/screenshots/*.png` 是插件市场的封面与详情图，仓库根目录的 `screenshots.json` 声明它们。市场构建脚本从插件自己仓库的 `HEAD` 读这个文件，路径相对仓库根，最多 8 张。
+
+- 主题类条目的封面只用第一张，而且是 16:10 的一块大图；超过 3.2:1 的图会被市场丢掉（README 里 1024×200 的演示条因此不能当封面）。
+- `npm run shots` 用真实组件（运行行、工具行、展开态）渲染 `out/market-*.html`，再调无头 Chrome 截成 1600×1000 PNG。文案是演示用的，图里不出现本机绝对路径。
+- 市场每天 02:23 UTC 重建，作者自己的 `screenshots.json` 优先于市场仓库里的 `data/screenshots.json`；发布出来的图片地址会带 ETag 版本号，换图保持文件名不变也会刷新。
+
 ## 视觉与无障碍
 
 - 样式是行内 `<style>` + class；`prefers-reduced-motion` 下停掉动画和状态点。
@@ -129,8 +137,9 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 ## 验证
 
 ```bash
-npm test        # 18 条断言：优先级、点击展开、失败/准备中、子调用、思考正文、banner 与 portal 清理、主题页、整体
+npm test        # 25 条断言：优先级、点击展开、失败/准备中、子调用、思考正文、banner 与 portal 清理、主题页、整体、宿主请求门
 npm run preview # 生成 out/preview*.html，可再用无头 Chrome 截图
+npm run shots   # 重建 assets/screenshots/*.png（插件市场封面）
 ```
 
 手动回归（GUI 里）：

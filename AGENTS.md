@@ -63,4 +63,5 @@ npm view @fictionking/dsh-running-theme version   # 10. 确认线上版本
 | `npm run preview` | 渲染 `out/preview*.html`，可用无头 Chrome 截图 |
 | `npm run themes` | 重建 `assets/themes/registry.svg` |
 | `python3 scripts/build-preview-webp.py` | 重建 README 里的主题演示动画 |
+| `npm run shots` | 重建插件市场的封面截图（`assets/screenshots/`） |
 | `npm run deploy` | 打包并部署到本机 DSH profile |
