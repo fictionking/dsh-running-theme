@@ -702,8 +702,12 @@ test('uploads are never rewritten; the transform lives in theme.json', async () 
     assert.ok(positionImage, 'position editor shows the sprite')
     assert.equal(positionImage.style.transformOrigin, '50% 100%')
 
-    // One row of nudge buttons moves the selected character: 0.5 % a press,
-    // Shift 2 %. The first station is selected by default.
+    // One row of nudge buttons moves the selected character by screen pixels.
+    // Stub a 2000x400 frame: 1 px = 0.05 % horizontally and 0.25 % vertically.
+    const frame = doc.querySelector('.dsi-position')
+    frame.getBoundingClientRect = () => ({
+      left: 0, top: 0, right: 2000, bottom: 400, width: 2000, height: 400, x: 0, y: 0,
+    })
     const positionNpc = doc.querySelector('.dsi-position-npc')
     assert.equal(positionNpc.getAttribute('tabindex'), '0', 'characters are focusable')
     assert.equal(positionNpc.getAttribute('aria-pressed'), 'true', 'the first station starts selected')
@@ -716,18 +720,28 @@ test('uploads are never rewritten; the transform lives in theme.json', async () 
       })
     }
     await nudge('→')
-    await nudge('→')
-    await nudge('→')
-    await nudge('↑')
-    await nudge('↑')
+    assert.equal(positionNpc.style.left, '7.05%', 'one click moves one screen pixel')
     await nudge('→', { shiftKey: true })
-    assert.equal(positionNpc.style.left, '10.5%', 'the sprite moved on screen')
+    assert.equal(positionNpc.style.left, '7.3%', 'Shift moves five screen pixels')
+    await nudge('→')
+    await nudge('→')
+    assert.equal(positionNpc.style.left, '7.4%')
+    await nudge('↑')
+    await nudge('↑')
+    assert.equal(positionNpc.style.bottom, '8.5%', 'vertical pixels use the frame height')
 
+    // Selecting another station must not move it: pointerdown only selects,
+    // movement starts from the grabbed slot once the pointer actually moves.
     const secondNpc = doc.querySelectorAll('.dsi-position-npc')[1]
+    const secondLeft = secondNpc.style.left
+    const secondBottom = secondNpc.style.bottom
     await act(async () => {
-      secondNpc.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 }))
+      secondNpc.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true, clientX: 60, clientY: 40 }))
+      dom.window.dispatchEvent(new dom.window.MouseEvent('pointerup', { bubbles: true }))
     })
     assert.equal(secondNpc.getAttribute('aria-pressed'), 'true', 'clicking a station selects it')
+    assert.equal(secondNpc.style.left, secondLeft, 'selecting a station does not move it')
+    assert.equal(secondNpc.style.bottom, secondBottom, 'selecting a station does not move it vertically')
 
     const scale = doc.querySelectorAll('.dsi-theme-editor .dsi-scale')[0]
     const flip = doc.querySelectorAll('.dsi-theme-editor .dsi-flip')[0]
@@ -746,7 +760,7 @@ test('uploads are never rewritten; the transform lives in theme.json', async () 
     const uploaded = Buffer.from(posted.files['think.idle'], 'base64')
     assert.equal(uploaded.length, 64, 'every frame is kept')
     assert.equal(uploaded[20], 0x41, 'the ANIM chunk is untouched')
-    assert.deepEqual(posted.manifest.slots.idle.think, { left: 10.5, bottom: 9, height: 40 }, 'keyboard nudges land in the slots')
+    assert.deepEqual(posted.manifest.slots.idle.think, { left: 7.4, bottom: 8.5, height: 40 }, 'pixel nudges land in the slots')
 
     await act(async () => { root.unmount() })
   } finally {
@@ -833,6 +847,7 @@ test('whole mode moves one NPC’s idle and work slots together', async () => {
       await click(button)
     }
 
+    // The unmeasured fallback frame is 1000x200: 1 px = 0.1 % / 0.5 %.
     // First move only the working pose of the selected station, so the two
     // phases start offset from each other.
     await click(tabs().find((node) => node.textContent === '干活'))
@@ -845,13 +860,13 @@ test('whole mode moves one NPC’s idle and work slots together', async () => {
     assert.ok(ghost, 'the opposite phase is shown as a ghost')
     assert.equal(ghost.style.left, '7%', 'the idle ghost has not moved yet')
     const mainNpc = [...doc.querySelectorAll('.dsi-position-npc')].find((node) => !node.classList.contains('is-ghost'))
-    assert.equal(mainNpc.style.left, '8.5%', 'the working pose stays the solid layer')
+    assert.equal(mainNpc.style.left, '7.3%', 'the working pose stays the solid layer')
 
     await nudge('→')
     await nudge('↑')
-    assert.equal(mainNpc.style.left, '9%', 'the working pose follows the group')
+    assert.equal(mainNpc.style.left, '7.4%', 'the working pose follows by one pixel')
     assert.equal(mainNpc.style.bottom, '8.5%')
-    assert.equal(ghost.style.left, '7.5%', 'the idle pose follows by the same delta')
+    assert.equal(ghost.style.left, '7.1%', 'the idle pose follows by the same delta')
     assert.equal(ghost.style.bottom, '8.5%')
 
     const save = byText('themeSave')
@@ -861,13 +876,13 @@ test('whole mode moves one NPC’s idle and work slots together', async () => {
     })
 
     assert.ok(posted, 'theme was posted')
-    assert.deepEqual(posted.manifest.slots.idle.think, { left: 7.5, bottom: 8.5, height: 40 })
-    assert.deepEqual(posted.manifest.slots.work.think, { left: 9, bottom: 8.5, height: 40 })
+    assert.deepEqual(posted.manifest.slots.idle.think, { left: 7.1, bottom: 8.5, height: 40 })
+    assert.deepEqual(posted.manifest.slots.work.think, { left: 7.4, bottom: 8.5, height: 40 })
     assert.equal(posted.manifest.slots.idle.shell.left, 19, 'the other stations stay put')
     assert.equal(posted.manifest.slots.work.shell.left, 19, 'the other stations stay put in both phases')
     assert.equal(
-      posted.manifest.slots.work.think.left - posted.manifest.slots.idle.think.left,
-      1.5,
+      Math.round((posted.manifest.slots.work.think.left - posted.manifest.slots.idle.think.left) * 10000) / 10000,
+      0.3,
       'the offset between idle and work is preserved',
     )
 
@@ -921,14 +936,15 @@ test('whole mode clamps one NPC at the edge without squeezing its two poses', as
     await click([...doc.querySelectorAll('button')].find((node) => node.textContent === '新建主题'))
     await click([...doc.querySelectorAll('.dsi-pos-tabs button')].find((node) => node.textContent === '整体'))
 
-    // Select the rightmost station (starts at 91 %), then ask for +8 %.
-    // It can only advance 7 % before hitting 98 %; nobody else moves.
+    // Select the rightmost station (starts at 91 %), then ask for +8 % with
+    // sixteen 5-pixel presses. It can only advance 7 % before hitting 98 %;
+    // nobody else moves.
     const nodes = [...doc.querySelectorAll('.dsi-position-npc')]
     await act(async () => {
       nodes[7].dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 }))
     })
     const right = [...doc.querySelectorAll('.dsi-nudge-btn')].find((node) => node.textContent === '→')
-    for (let index = 0; index < 4; index += 1) await click(right, { shiftKey: true })
+    for (let index = 0; index < 16; index += 1) await click(right, { shiftKey: true })
 
     assert.equal(nodes[7].style.left, '98%', 'the selected station stops at the edge')
     assert.equal(nodes[7].style.bottom, '8%', 'vertical positions are untouched')

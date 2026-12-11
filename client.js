@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
       themePositions: '人物位置',
       themeGroup: '整体',
       themeGroupHint: '拖动某个角色，把它的空闲与干活一起平移、相对位置保持不变；另一套站位错开时以半透明显示。',
-      themeDrag: '拖动人物调整站位；点选角色后用 ← ↑ ↓ → 微调（Shift 2%、Alt 0.1%）',
+      themeDrag: '拖动人物调整站位；点选角色后用 ← ↑ ↓ → 微调（单击 1 像素、Shift 5 像素）',
       themeNudgeLeft: '左移',
       themeNudgeRight: '右移',
       themeNudgeUp: '上移',
@@ -107,7 +107,7 @@ window.__ModuleLoader__.load({
       themePositions: 'Positions',
       themeGroup: 'Both',
       themeGroupHint: 'Drag a character to move its idle and working poses together; relative spacing is kept. Offset opposite-phase slots show as translucent.',
-      themeDrag: 'Drag a character to move it; select one and use ← ↑ ↓ → to nudge (Shift 2%, Alt 0.1%)',
+      themeDrag: 'Drag a character to move it; select one and use ← ↑ ↓ → to nudge (1 px, Shift 5 px)',
       themeNudgeLeft: 'Move left',
       themeNudgeRight: 'Move right',
       themeNudgeUp: 'Move up',
@@ -717,6 +717,45 @@ window.__ModuleLoader__.load({
     function npcTransform(npc, centered) {
       const x = npc.flip ? -npc.scale : npc.scale
       return (centered ? 'translateX(-50%) ' : '') + 'scale(' + x + ', ' + npc.scale + ')'
+    }
+
+    // Slots are percentages in theme.json. Six decimals keep a one-pixel move
+    // exact in the editor and still sub-0.0001 px when the scene is scaled up
+    // for the running banner (an 8K-wide scene is only ~1498 px tall).
+    function roundSlot(value) {
+      return Math.round(value * 1000000) / 1000000
+    }
+
+    // Percentages resolve against the padding box of the positioning canvas,
+    // not its border box; measuring the border box would make a 1 px step
+    // slightly short (the canvas has a 1 px border on each side).
+    function positionBox(frame) {
+      const rect = frame.getBoundingClientRect()
+      if (!rect || !rect.width || !rect.height) return null
+      let left = rect.left
+      let top = rect.top
+      let width = rect.width
+      let height = rect.height
+      try {
+        const view = typeof window !== 'undefined' ? window : null
+        const style = view && typeof view.getComputedStyle === 'function'
+          ? view.getComputedStyle(frame)
+          : null
+        if (style) {
+          const borderLeft = parseFloat(style.borderLeftWidth) || 0
+          const borderRight = parseFloat(style.borderRightWidth) || 0
+          const borderTop = parseFloat(style.borderTopWidth) || 0
+          const borderBottom = parseFloat(style.borderBottomWidth) || 0
+          left += borderLeft
+          top += borderTop
+          width -= borderLeft + borderRight
+          height -= borderTop + borderBottom
+        }
+      } catch {
+        /* no computed style available: use the raw rect */
+      }
+      if (width <= 0 || height <= 0) return null
+      return { left, top, width, height, right: left + width, bottom: top + height }
     }
 
     function swapImageExtension(url) {
@@ -1562,12 +1601,12 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function PositionEditor({ scene, idleImages, workImages, slots, mode, group, aspect, tr, onChange, onWholeChange, npc, selected, onSelect, onNudgeKey }) {
-      const frameRef = useRef(null)
+    function PositionEditor({ frameRef, scene, idleImages, workImages, slots, mode, group, aspect, tr, onChange, onWholeChange, npc, selected, onSelect, onNudgeKey }) {
       const drag = (event, tone) => {
         if (!frameRef.current) return
+        const box = positionBox(frameRef.current)
+        if (!box) return
         event.preventDefault()
-        const rect = frameRef.current.getBoundingClientRect()
         if (group) {
           // The whole-NPC move translates this station's idle/work slots by
           // one delta. Capture the starting layout so the two poses keep their
@@ -1576,10 +1615,10 @@ window.__ModuleLoader__.load({
           const startY = event.clientY
           const startSlots = JSON.parse(JSON.stringify(slots))
           const move = (pointer) => {
-            if (!rect.width || !rect.height || typeof onWholeChange !== 'function') return
+            if (typeof onWholeChange !== 'function') return
             onWholeChange(
-              ((pointer.clientX - startX) / rect.width) * 100,
-              ((startY - pointer.clientY) / rect.height) * 100,
+              ((pointer.clientX - startX) / box.width) * 100,
+              ((startY - pointer.clientY) / box.height) * 100,
               tone,
               startSlots,
             )
@@ -1594,19 +1633,26 @@ window.__ModuleLoader__.load({
           window.addEventListener('pointercancel', up)
           return
         }
+        // A click only selects: movement is relative to the grabbed slot, so
+        // the sprite never jumps under the pointer on pointerdown.
+        const startX = event.clientX
+        const startY = event.clientY
+        const start = (slots[mode] && slots[mode][tone])
+          || (slots.idle && slots.idle[tone])
+          || FALLBACK_MANIFEST.slots.idle[tone]
         const move = (pointer) => {
-          if (!rect.width || !rect.height) return
-          const left = Math.max(2, Math.min(98, ((pointer.clientX - rect.left) / rect.width) * 100))
-          const bottom = Math.max(0, Math.min(70, ((rect.bottom - pointer.clientY) / rect.height) * 100))
-          onChange(tone, { left: Math.round(left * 10) / 10, bottom: Math.round(bottom * 10) / 10 })
+          const left = Math.max(2, Math.min(98, start.left + ((pointer.clientX - startX) / box.width) * 100))
+          const bottom = Math.max(0, Math.min(70, start.bottom + ((startY - pointer.clientY) / box.height) * 100))
+          onChange(tone, { left: roundSlot(left), bottom: roundSlot(bottom) })
         }
         const up = () => {
           window.removeEventListener('pointermove', move)
           window.removeEventListener('pointerup', up)
+          window.removeEventListener('pointercancel', up)
         }
         window.addEventListener('pointermove', move)
         window.addEventListener('pointerup', up)
-        move(event)
+        window.addEventListener('pointercancel', up)
       }
       const slotOf = (tone, phase) => (slots[phase] && slots[phase][tone])
         || (slots.idle && slots.idle[tone])
@@ -1705,6 +1751,7 @@ window.__ModuleLoader__.load({
       // Overall mode is the default: most position edits move one NPC's idle
       // and working poses together.
       const [group, setGroup] = useState(true)
+      const positionRef = useRef(null)
       const [selected, setSelected] = useState(NPC_TONES[0])
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
@@ -1754,7 +1801,7 @@ window.__ModuleLoader__.load({
       const moveNpcBoth = (dx, dy, tone, startSlots) => {
         setDraft((current) => {
           const base = startSlots || current.slots
-          const round = (value) => Math.round(value * 10) / 10
+          const round = roundSlot
           const slotAt = (phase) => (base[phase] && base[phase][tone])
             || (base.idle && base.idle[tone])
             || FALLBACK_MANIFEST.slots.idle[tone]
@@ -1782,38 +1829,48 @@ window.__ModuleLoader__.load({
         })
       }
 
-      const nudgeStep = (event) => (event && event.shiftKey ? 2 : event && event.altKey ? 0.1 : 0.5)
+      // Buttons move in design-time screen pixels; theme.json still stores
+      // percentages, so convert through the canvas' real layout size.
+      const nudgeDelta = (dx, dy, event) => {
+        const pixels = event && event.shiftKey ? 5 : 1
+        const box = positionRef.current ? positionBox(positionRef.current) : null
+        // The nominal 1000x200 fallback only applies when layout cannot be
+        // measured (SSR/tests); the live editor always has a real box.
+        const width = box ? box.width : 1000
+        const height = box ? box.height : 200
+        return { x: (dx * pixels * 100) / width, y: (dy * pixels * 100) / height }
+      }
       const nudgeBy = (dx, dy, event) => {
-        const step = nudgeStep(event)
+        const delta = nudgeDelta(dx, dy, event)
         if (group) {
-          moveNpcBoth(dx * step, dy * step, selected)
+          moveNpcBoth(delta.x, delta.y, selected)
           return
         }
         const slot = draft.slots[mode][selected] || draft.slots.idle[selected]
         move(selected, {
-          left: Math.round(Math.max(2, Math.min(98, slot.left + dx * step)) * 10) / 10,
-          bottom: Math.round(Math.max(0, Math.min(70, slot.bottom + dy * step)) * 10) / 10,
+          left: roundSlot(Math.max(2, Math.min(98, slot.left + delta.x))),
+          bottom: roundSlot(Math.max(0, Math.min(70, slot.bottom + delta.y))),
         })
       }
       const nudgeKey = (tone, event) => {
-        const delta = {
+        const direction = {
           ArrowLeft: [-1, 0],
           ArrowRight: [1, 0],
           ArrowUp: [0, 1],
           ArrowDown: [0, -1],
         }[event.key]
-        if (!delta) return
+        if (!direction) return
         event.preventDefault()
         setSelected(tone)
-        const step = nudgeStep(event)
+        const delta = nudgeDelta(direction[0], direction[1], event)
         if (group) {
-          moveNpcBoth(delta[0] * step, delta[1] * step, tone)
+          moveNpcBoth(delta.x, delta.y, tone)
           return
         }
         const slot = draft.slots[mode][tone] || draft.slots.idle[tone]
         move(tone, {
-          left: Math.round(Math.max(2, Math.min(98, slot.left + delta[0] * step)) * 10) / 10,
-          bottom: Math.round(Math.max(0, Math.min(70, slot.bottom + delta[1] * step)) * 10) / 10,
+          left: roundSlot(Math.max(2, Math.min(98, slot.left + delta.x))),
+          bottom: roundSlot(Math.max(0, Math.min(70, slot.bottom + delta.y))),
         })
       }
 
@@ -1988,6 +2045,7 @@ window.__ModuleLoader__.load({
             }, tr('themeWork')),
           ),
           h(PositionEditor, {
+            frameRef: positionRef,
             scene: urls.scene || '',
             idleImages,
             workImages,
