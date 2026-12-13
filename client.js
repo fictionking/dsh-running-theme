@@ -66,6 +66,8 @@ window.__ModuleLoader__.load({
       themeDelete: '删除',
       themeDeleteConfirm: '确认删除',
       themeDeleteFailed: '删除失败',
+      themeListFailed: '主题列表没能从宿主读出来，现在只显示内置默认主题',
+      themeRetry: '重试',
       'station.think': '思考',
       'station.shell': '命令',
       'station.read': '文件',
@@ -135,6 +137,8 @@ window.__ModuleLoader__.load({
       themeDelete: 'Delete',
       themeDeleteConfirm: 'Confirm delete',
       themeDeleteFailed: 'Delete failed',
+      themeListFailed: 'The host did not return the theme list, so only the built-in default is shown',
+      themeRetry: 'Retry',
       'station.think': 'Thinking',
       'station.shell': 'Shell',
       'station.read': 'Files',
@@ -564,7 +568,7 @@ window.__ModuleLoader__.load({
     const THEME_PREF_KEY = 'dsh-running-theme:theme'
 
     const themeListeners = new Set()
-    let themeState = { themes: [DEFAULT_THEME], active: DEFAULT_THEME, ready: false }
+    let themeState = { themes: [DEFAULT_THEME], active: DEFAULT_THEME, ready: false, error: '' }
     // Repaint hooks registered by the DOM decorators below; declared here so the
     // bundle also runs as a module (strict mode) instead of relying on globals.
     let thinkPainter = null
@@ -797,10 +801,10 @@ window.__ModuleLoader__.load({
     }
 
     async function fetchThemeCatalog() {
-      if (typeof fetch !== 'function') return { list: [], active: '' }
+      if (typeof fetch !== 'function') return { list: [], active: '', error: 'no fetch' }
       try {
         const response = await fetch('/inline-studio/registry', { cache: 'no-store' })
-        if (!response.ok) return { list: [], active: '' }
+        if (!response.ok) return { list: [], active: '', error: 'HTTP ' + response.status }
         const registry = await response.json()
         const rev = String(registry.rev || '')
         const list = Object.entries(registry.themes || {}).map(([id, entry]) => ({
@@ -810,9 +814,9 @@ window.__ModuleLoader__.load({
           rev,
           manifest: entry.manifest,
         }))
-        return { list, active: registry.active || '' }
-      } catch {
-        return { list: [], active: '' }
+        return { list, active: registry.active || '', error: '' }
+      } catch (error) {
+        return { list: [], active: '', error: error instanceof Error ? error.message : String(error) }
       }
     }
 
@@ -861,14 +865,17 @@ window.__ModuleLoader__.load({
           const active = themes.find((theme) => theme.id === preference)
             || themes.find((theme) => theme.id === catalog.active)
             || DEFAULT_THEME
-          setThemeState({ themes, active, ready: true })
+          setThemeState({ themes, active, ready: true, error: catalog.error || '' })
         })
         .catch(() => {})
     }
 
     async function refreshThemes() {
       const catalog = await fetchThemeCatalog()
-      if (!catalog.list.length) return
+      if (!catalog.list.length) {
+        setThemeState({ ...themeState, ready: true, error: catalog.error || 'empty' })
+        return
+      }
       const themes = []
       for (const theme of catalog.list) themes.push(theme)
       if (!themes.some((theme) => theme.id === DEFAULT_THEME.id)) themes.unshift(DEFAULT_THEME)
@@ -876,7 +883,7 @@ window.__ModuleLoader__.load({
       const active = themes.find((theme) => theme.id === current.id)
         || themes.find((theme) => theme.id === catalog.active)
         || DEFAULT_THEME
-      setThemeState({ themes, active, ready: true })
+      setThemeState({ themes, active, ready: true, error: '' })
     }
 
     function SpriteFallback({ tone, size }) {
@@ -2284,6 +2291,17 @@ window.__ModuleLoader__.load({
       const picker = mode === 'pick'
         ? h(ThemeWindow, { title: tr('themePick'), tr, onClose: close },
           deleteError ? h('div', { className: 'dsi-theme-error' }, deleteError) : null,
+          // A refused or failed registry read used to show one lone theme with no
+          // explanation; say so, and offer a retry without reopening the window.
+          state.error
+            ? h('div', { className: 'dsi-theme-error' },
+              tr('themeListFailed') + ' · ' + state.error + ' ',
+              h('button', {
+                type: 'button',
+                className: 'dsi-btn',
+                onClick: () => { refreshThemes().catch(() => {}) },
+              }, tr('themeRetry')))
+            : null,
           h('div', { className: 'dsi-theme-list' },
             state.themes.map((theme) => h('div', {
               key: theme.id,
@@ -2396,7 +2414,6 @@ window.__ModuleLoader__.load({
     }
   },
 })
-
 
 
 

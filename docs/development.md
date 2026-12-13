@@ -5,7 +5,7 @@
 ## 结构与数据流
 
 - 对话数据全部来自客户端 Chat Node Store（`useChat`）；宿主半侧（`index.js`）只做主题注册表和主题文件读写，**不落对话快照**。
-- 运行环境：DSH Desktop `0.2.2-rc.5`，profile `desktop`。没有构建步骤，`client.js` 直接由 DSH 当模块加载。
+- 运行环境：DSH Desktop `0.3.0-rc.1`，profile `desktop`。没有构建步骤，`client.js` 直接由 DSH 当模块加载。
 
 | 路径 | 作用 |
 |---|---|
@@ -83,7 +83,9 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 
 - 目录：`assets/themes/<id>/` = `theme.json` + `scene.webp` + `idle/` `work/` `heads/` `heads-work/`。素材 PNG / WebP 都行，动画可选；`.webp` 缺失时 `<img>` onError 自动回退 `.png`，反之亦然。
 - `theme.json`：多语言 `name`/`description`、`default`、`scene`、`aspect`、`assets`（`{tone}` 模板）、`slots.idle` / `slots.work`（8 个工位的 `left` 中心 / `bottom` 脚底 / `height`，都是百分比）。
-- Host 路由（`/inline-studio` 前缀）全部先过 `gate.js` 的请求门禁：用宿主的 `connection.requestRejection`（0.2.2）或 `connection.admit`（0.2.3+）做 Host/Origin 与浏览器登录校验，被拒回 401/403/503；宿主没有 `connection` 时只允许回环地址（`fallbackGate`），不再裸奔。
+- Host 路由（`/inline-studio` 前缀）由宿主的 WebServer 先按 `auth: 'required'`（0.3 的默认）放行一次，被 admitted 的 Peer 会作为 `handler` 的第三个参数送进来；**有 Peer 就不再跑插件自己的门禁**。
+- 只有拿不到 Peer 的宿主（0.2.2 之前没有路由准入）才落到 `gate.js`：用宿主的 `connection.requestRejection`（0.2.2）或 `connection.admit`（0.2.3+）做 Host/Origin 与浏览器登录校验，被拒回 401/403/503；宿主没有 `connection` 时只允许回环地址（`fallbackGate`），不再裸奔。
+- **陷阱（0.6.1 修）**：Cordis 按「读服务的那个 Context」解析属性，`admit` 内部要读 `connection.authentication`；如果从只声明了 `webServer` 的插件 Context 里调用，它会抛 `cannot get property "connection.authentication" without inject`，而门禁把任何异常都折成 403 —— 于是 0.3 上每个浏览器请求都被自己的门禁拒掉，客户端只剩内置默认主题。所以 `apply()` 里用 `ctx.inject(['connection', 'connection.authentication'], …)` 单独开一个作用域存到 `gateContext`，门禁只从那个作用域读 `connection`（读不到就退回 `hostContext`，兼容没有 `admit` 的老宿主）。
 - 具体路由：
   - `GET /registry` 合并包内主题与用户主题，返回 `{ rev, active, themes }`
   - `POST /themes` 保存界面里新建/编辑的主题（Origin 校验 + 64MB 上限 + 临时目录原子替换）
@@ -92,7 +94,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 - 内置主题素材走 `require.asset('plugins/@fictionking/dsh-running-theme/assets/...')`；用户主题走上面的 GET 路由。
 - 客户端 `useTheme()` 读主题：`themeImage()` 拼素材、`themeScene()` 拼背景、`themeSlot()` 决定 idle/work 位置、`themeLabel()` 按 `navigator.language` 取名。
 - 切换主题 = 写 `localStorage['dsh-running-theme:theme']` + `setThemeState`，聊天区立即重绘；切主题后 `preloadTheme()` 预载 32 个素材 URL 防闪白。
-- `assets/themes/registry.svg` 只是离线/调试兜底，由 `npm run themes` 或 Host apply 时重写；**不要手改**，运行时客户端读 Host 路由。
+- `assets/themes/registry.svg` 只是离线/调试兜底，由 `npm run themes` 或 Host apply 时重写；**不要手改**，运行时客户端读 Host 路由。读失败时（403/网络错误）选择主题窗口会显示原因 + 「重试」，不再只摆一个默认主题假装正常。
 
 ## 主题界面
 

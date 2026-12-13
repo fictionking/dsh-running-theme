@@ -36,6 +36,15 @@ export function admissionFacts(request) {
   }
 }
 
+/** Warn once: a gate that keeps refusing should not spam the host log. */
+let warned = false
+function warnGateFailure(error) {
+  if (warned) return
+  warned = true
+  const reason = error instanceof Error ? error.message : String(error)
+  console.warn(`[dsh-running-theme] request gate failed, refusing until it recovers: ${reason}`)
+}
+
 /**
  * Turn a `connection` service into a function that answers a request with a
  * refusal status, or `undefined` when the request may proceed.
@@ -51,8 +60,9 @@ export function createRequestGate(connection) {
       try {
         const status = legacy.call(connection, request)
         return typeof status === 'number' ? status : undefined
-      } catch {
+      } catch (error) {
         // A gate that throws has not admitted anything.
+        warnGateFailure(error)
         return 403
       }
     }
@@ -68,7 +78,8 @@ export function createRequestGate(connection) {
       const answer = admit.call(connection, admissionFacts(request))
       if (typeof answer?.rejection === 'number') return answer.rejection
       return answer === undefined ? 403 : undefined
-    } catch {
+    } catch (error) {
+      warnGateFailure(error)
       return 403
     }
   }

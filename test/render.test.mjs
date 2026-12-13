@@ -35,6 +35,8 @@ const ZH = {
   themeChange: '更换主题',
   themeNew: '新建主题',
   themePick: '选择主题',
+  themeListFailed: '主题列表没能从宿主读出来，现在只显示内置默认主题',
+  themeRetry: '重试',
   themeDemo: '演示',
   themeUse: '使用',
   themeStop: '停止',
@@ -1034,6 +1036,71 @@ test('the demo preview keeps the idle slot while showing an idle frame', async (
     const first = doc.querySelectorAll('.dsi-theme-preview-npc')[0]
     assert.equal(first.style.left, '7%', 'idle slot is used, not the work slot')
     assert.equal(first.style.bottom, '10%')
+
+    await act(async () => { root.unmount() })
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    globalThis.fetch = previous.fetch
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
+})
+
+test('a refused registry read says so instead of hiding every theme but the default', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Studio = entry(registrations, (row) => row.options.name === 'plugins.bundle.config').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    fetch: globalThis.fetch,
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+  // DSH 0.3 answered this route 403 for every browser until 0.6.1; the picker then
+  // listed the built-in default alone with no hint. It must now explain itself.
+  let calls = 0
+  globalThis.fetch = async () => {
+    calls += 1
+    return { ok: false, status: 403, json: async () => ({ error: 'refused' }) }
+  }
+
+  try {
+    const doc = dom.window.document
+    const container = doc.createElement('div')
+    doc.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(React.createElement(Studio, { view: 'page', t }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    const click = async (element) => {
+      await act(async () => {
+        element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      })
+    }
+    const byText = (text) => [...doc.querySelectorAll('button')].find((node) => node.textContent === text)
+    await click(byText('选择主题'))
+
+    const hint = doc.querySelector('.dsi-theme-error')
+    assert.ok(hint, 'the picker explains the failed read')
+    assert.match(hint.textContent, /主题列表没能从宿主读出来/)
+    assert.match(hint.textContent, /HTTP 403/)
+
+    const rows = [...doc.querySelectorAll('.dsi-theme-list .dsi-theme-row')]
+    assert.equal(rows.length, 1, 'only the built-in default survives a failed read')
+    assert.match(rows[0].textContent, /Cozy Town|小镇工坊/, 'the built-in default still lists')
+
+    const before = calls
+    await click([...hint.querySelectorAll('button')].find((node) => node.textContent === '重试'))
+    assert.ok(calls > before, 'retry asks the host again')
 
     await act(async () => { root.unmount() })
   } finally {

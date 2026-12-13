@@ -21,12 +21,31 @@ const CONTENT_TYPES = {
 
 const TONE_KEYS = ['think', 'shell', 'read', 'write', 'search', 'web', 'agent', 'plan']
 
-/** Host context, kept so each request can resolve the live `connection` service. */
+/**
+ * Host contexts kept so each request can resolve the live `connection` service.
+ *
+ * `connection.admit` verifies the browser login through `connection.authentication`,
+ * and Cordis resolves that property through the Context the call is made from: a
+ * Context that never declared it makes `admit` throw
+ * (`cannot get property "connection.authentication" without inject`), and the gate
+ * turns a throw into 403. DSH replaced `requestRejection` with `admit` in 0.2.3, so
+ * reading the service from the plugin's own Context (which declares `webServer`
+ * only) refused every browser after that upgrade — the theme list then fell back to
+ * the single default theme, silently. The scoped injection in `apply` owns the
+ * declaration; the gate reads the service from that scope.
+ */
 let hostContext = null
+let gateContext = null
 
 /** Host half: theme registry + saving UI-created themes under ~/.dsh/inline-studio. */
 export function apply(ctx) {
   hostContext = ctx
+  ctx.inject(['connection', 'connection.authentication'], (scope) => {
+    gateContext = scope
+    return () => {
+      if (gateContext === scope) gateContext = null
+    }
+  })
   try {
     buildThemeRegistry()
   } catch (error) {
@@ -36,7 +55,9 @@ export function apply(ctx) {
     scope.effect(() => scope.webServer.register({
       kind: 'prefix',
       path: '/inline-studio',
-      handler: (request, response) => handle(request, response),
+      // DSH 0.2.2-rc.2 and later authenticate the route before the handler runs and
+      // hand it the admitted Peer as the trailing argument.
+      handler: (request, response, peer) => handle(request, response, peer),
     }), 'dsh-inline-studio: theme routes')
   })
 }
@@ -282,18 +303,31 @@ function serveFile(request, response, pathname) {
  * without it fall back to a loopback-only gate instead of opening the routes.
  */
 function gateStatus(request) {
-  const connection = typeof hostContext?.get === 'function' ? hostContext.get('connection') : undefined
+  const context = gateContext ?? hostContext
+  const connection = typeof context?.get === 'function' ? context.get('connection') : undefined
   return connection === undefined
     ? fallbackGate(request)
     : createRequestGate(connection)(request)
 }
 
-async function handle(request, response) {
-  const refusal = gateStatus(request)
+async function handle(request, response, peer) {
+  // A Peer means the host already applied its Host/Origin fence and login check to
+  // this request; running the gate again would only repeat that decision.
+  const refusal = peer === undefined ? gateStatus(request) : undefined
   if (typeof refusal === 'number') {
     json(response, refusal, { error: refusalMessage(refusal) })
     return
   }
+  try {
+    await dispatch(request, response)
+  } catch (error) {
+    console.warn(`[dsh-running-theme] request failed: ${error.message}`)
+    if (response.headersSent) response.end()
+    else json(response, 500, { error: error.message })
+  }
+}
+
+async function dispatch(request, response) {
   let pathname = '/'
   try {
     pathname = new URL(request.url ?? '/', 'http://localhost').pathname

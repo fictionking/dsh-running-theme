@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { admissionFacts, createRequestGate, fallbackGate, refusalMessage } from '../gate.js'
 
 const request = (overrides = {}) => ({
@@ -54,4 +55,18 @@ test('refusal messages explain the status', () => {
   assert.match(refusalMessage(401), /登录/)
   assert.match(refusalMessage(503), /尚未就绪/)
   assert.match(refusalMessage(403), /不受信任/)
+})
+
+test('the host half declares connection in the scope it reads it from', () => {
+  // Cordis resolves `connection.authentication` through the Context the call is
+  // made from, so `admit` throws unless that Context declared it. DSH 0.2.3
+  // replaced `requestRejection` with `admit`; read from the plugin's own Context
+  // (which declares `webServer` only) the gate answered 403 for every browser and
+  // the theme picker fell back to its single default theme.
+  const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
+  assert.match(source, /ctx\.inject\(\['connection', 'connection\.authentication'\]/, 'the gate scope declares the services admit reads')
+  assert.match(source, /gateContext \?\? hostContext/, 'the gate reads the service from that scope')
+  // The route lets the host admit the request and reuses that verdict.
+  assert.match(source, /handle\(request, response, peer\)/, 'the admitted Peer reaches the handler')
+  assert.match(source, /peer === undefined \? gateStatus\(request\) : undefined/, 'an admitted request is not re-checked')
 })

@@ -2,6 +2,14 @@
 
 版本号以本文件与 `package.json` 的 `version` 为准；发版时打 `vX.Y.Z` tag。
 
+## 0.6.1 — 2026-12-13
+
+- 修复：**DSH 0.3 上「选择主题」只剩一套主题**（内置的「办公室」不显示，用户主题也一并消失）。0.3 把 `connection.requestRejection` 换成 `connection.admit` 后，`admit` 会按调用方 Context 解析 `connection.authentication`；插件从只声明过 `webServer` 的 Context 里读这个服务，抛 `cannot get property "connection.authentication" without inject`，门禁把任何异常折成 403 —— `/inline-studio/registry` 对每个浏览器请求都回 403，客户端静默退回内置默认主题。现在 `apply()` 用独立作用域声明 `connection` + `connection.authentication`，门禁只从那个作用域调用。
+- 路由准入：宿主（0.2.2-rc.2+）已在 handler 之前完成 Host/Origin 与登录校验，admitted 的 Peer 作为第三个参数传入；拿到 Peer 就不再重复跑插件自己的门禁，只给没有路由准入的老宿主保留 `requestRejection` / `admit` 路径。
+- 加固：`/inline-studio` 的处理函数整体加 try/catch，异常回 500 JSON 而不是把请求挂住；门禁失败会 `console.warn` 一次原因，不再静默。
+- 可见性：registry 读失败时，选择主题窗口显示「主题列表没能从宿主读出来」+ 具体状态（如 `HTTP 403`）+「重试」按钮，不再只摆一个默认主题冒充正常。
+- 测试：新增「拒绝读取时给出原因并可重试」与「门禁在声明过的 Context 里读 connection」两项断言（共 27 项）。
+
 ## 0.6.0 — 2026-12-11
 
 - 改进：人物位置的 `← ↑ ↓ →` 微调改为屏幕像素级——单击移动 1 像素、按住 Shift 移动 5 像素；内部按设计画布的实际宽高换算成 `theme.json` 的百分比坐标，横纵都按真实像素计算（保留 6 位小数）。
