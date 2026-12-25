@@ -57,7 +57,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 - 做法：`conversation.composer.dock` 的静默条目读当前 turn 的 tool-call 节点，`createPortal` 到 `[data-chat-running]`；宿主加 `data-dsi-running`，原生子节点用 CSS 隐藏；turn 结束节点消失时 portal 自动卸载。
 - 这是 **DOM 契约**（`data-chat-running`），不是 slot 契约。DSH 改这段渲染要回来改 `useRunningHost()`。
 - 运行行同一时间只归一个插件。dsh-theme-eva 的「运行提示」开启时会在 `[data-chat-running]` 写 `data-eva-running`，并用 `[data-chat-running][data-eva-running]>:not([data-eva-running-status]):not([role="status"])`（0,4,0，`!important`）藏掉所有直接子节点；本插件检测到该属性就整体让位（场景 `#dsi-running-main` 不显示，也不反向藏 EVA 的电源计时条）。关掉「运行提示」后属性消失，`:not([data-eva-running])` 的规则重新生效，场景回到这一行。两套都挂在同一块 DOM 上，只能二选一，不能同屏。
-- 8 个工位常驻，按节点映射：`message.stepProcess.thinking` → think；`bash/pwsh/terminal/run_code` → shell；`read/read_image` → read；`write/edit` → write；`grep/glob/inspect` → search；`web_search/web_fetch` → web；`subagent/*` → agent；`todo/goal/plan` → plan；其余 → `工具`。没有工具在跑时 think 值班。
+- 8 个工位常驻，按节点映射：`message.stepProcess.thinking` → think；`bash/pwsh/terminal/run_code` → shell；`read/read_image` → read；`write/edit` → write；`grep/glob/inspect` → search；`web_search/web_fetch` → web；`subagent/*` → agent；`todo/goal/plan` → plan；**没有 other 分类**，其余（包括 MCP 工具与插件工具）统一归入 shell（命令）。没有工具在跑时 think 值班。
 - 场景存在时用 `RunningScene`（背景 `<img>` + 8 个 NPC）；没有场景才回退到旧的工位胶囊行（带标签/计数/计时）。
 
 ## 过程行
@@ -76,7 +76,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 
 - 列表里的“思考”行不是 tool-call 节点，而是 shipped `assistant-step` 里的 `ReasoningRow`（`data-variant="think"`），没有槽位可替换。
 - `decorateThinkRows()` 用 MutationObserver 把 leading 里的原生 sparkle 隐藏，插入 16×16 的工位头像；原生 leading 也是 16×16，不改变行高。
-- 折叠/展开的过程组标题（`[data-process-activity]`）由 `decorateProcessIcons()` 换成当前工位的 16px 圆形头像，按活动实时更新（监听 childList 与属性）。
+- 折叠/展开的过程组标题（`[data-process-activity]`）由 `decorateProcessIcons()` 换成当前工位的 16px 圆形头像，按活动实时更新（监听 childList 与属性）；`tools` 活动同样落到 shell。
 - 两者都只做视觉，点击展开、正文插槽、交互全部保持原生。
 
 ## 主题系统
@@ -140,7 +140,7 @@ ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
 ## 验证
 
 ```bash
-npm test        # 25 条断言：优先级、点击展开、失败/准备中、子调用、思考正文、banner 与 portal 清理、主题页、整体、宿主请求门
+npm test        # 28 条断言：优先级、点击展开、失败/准备中、子调用、思考正文、banner 与 portal 清理、主题页、整体、宿主请求门
 npm run preview # 生成 out/preview*.html，可再用无头 Chrome 截图
 npm run shots   # 重建 assets/screenshots/*.png（插件市场封面）
 ```

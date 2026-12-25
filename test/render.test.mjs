@@ -329,6 +329,35 @@ test('chips use the packaged circular head when asset resolution is available', 
   assert.match(html, /src="\/plugins\/@fictionking\/dsh-running-theme\/assets\/themes\/cozy-town\/heads\/shell\.png"/)
 })
 
+test('mcp and unknown tools fall back to the command workstation instead of other', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const ToolStudio = entry(registrations, (row) => row.options.key === 'tool-call').component
+  const base = {
+    kind: 'tool-result',
+    content: [{ type: 'text', text: 'ok' }],
+    isError: false,
+    time: 2,
+  }
+  const mcp = {
+    ...base,
+    callId: 'call-mcp',
+    name: 'mcp__onlyoffice__doc_find',
+    call: { name: 'mcp__onlyoffice__doc_find', argsRaw: '{"text":"标题"}' },
+  }
+  const mcpHtml = renderToStaticMarkup(React.createElement(ToolStudio, props(mcp)))
+  assert.match(mcpHtml, /heads\/shell\.png/, 'MCP calls use the command avatar')
+  assert.doesNotMatch(mcpHtml, /heads\/other\./, 'there is no other workstation')
+
+  const unknown = {
+    ...base,
+    callId: 'call-unknown',
+    name: 'plugin_manager',
+    call: { name: 'plugin_manager', argsRaw: '{}' },
+  }
+  const unknownHtml = renderToStaticMarkup(React.createElement(ToolStudio, props(unknown)))
+  assert.match(unknownHtml, /heads\/shell\.png/, 'unmatched tools also use the command avatar')
+})
+
 
 test('running calls switch to the work avatar', async () => {
   const registrations = await loadBundle({ assets: true })

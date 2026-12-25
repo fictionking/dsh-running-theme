@@ -2,6 +2,12 @@
 
 版本号以本文件与 `package.json` 的 `version` 为准；发版时打 `vX.Y.Z` tag。
 
+## 0.6.2 — 2026-12-25
+
+- 修复：工具分类不再有 `other`。原先 MCP 工具（`mcp__<server>__<tool>`）以及未显式列出的插件工具会落到 `other`，运行行里的场景因此没有工位切到干活态、工具行头像也用不上主题素材。现在所有未匹配的工具统一归入命令（`shell`），与 `bash` 等命令工具共用同一个工位；折叠过程组的 `tools` 活动也显示命令头像。
+- 清理：移除 `station.other` 文案、`other` 兜底色调与运行行里只为 `other` 保留的追加分支。
+- 测试：新增 MCP 工具与未知工具落到命令工位、且不出现 `other` 头像的断言（共 28 项）。
+
 ## 0.6.1 — 2026-12-13
 
 - 修复：**DSH 0.3 上「选择主题」只剩一套主题**（内置的「办公室」不显示，用户主题也一并消失）。0.3 把 `connection.requestRejection` 换成 `connection.admit` 后，`admit` 会按调用方 Context 解析 `connection.authentication`；插件从只声明过 `webServer` 的 Context 里读这个服务，抛 `cannot get property "connection.authentication" without inject`，门禁把任何异常折成 403 —— `/inline-studio/registry` 对每个浏览器请求都回 403，客户端静默退回内置默认主题。现在 `apply()` 用独立作用域声明 `connection` + `connection.authentication`，门禁只从那个作用域调用。

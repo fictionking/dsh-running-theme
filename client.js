@@ -76,7 +76,6 @@ window.__ModuleLoader__.load({
       'station.web': '网络',
       'station.agent': '代理',
       'station.plan': '计划',
-      'station.other': '工具',
     }
 
     const en = {
@@ -147,7 +146,6 @@ window.__ModuleLoader__.load({
       'station.web': 'Web',
       'station.agent': 'Agents',
       'station.plan': 'Plan',
-      'station.other': 'Tools',
     }
 
     const CSS = `
@@ -304,7 +302,6 @@ window.__ModuleLoader__.load({
       agent: '#dd6d9d',
       plan: '#43a45d',
       think: '#7d8798',
-      other: '#8a929f',
     }
 
     function toneOf(name) {
@@ -316,7 +313,8 @@ window.__ModuleLoader__.load({
       if (/^(web|http|fetch|browser)/.test(value)) return 'web'
       if (/^(subagent|agent|team|send_message|wait_agent|list_agent)/.test(value)) return 'agent'
       if (/^(todo|goal|plan|task)/.test(value)) return 'plan'
-      return 'other'
+      // Unknown tools (MCP calls included) run at the command workstation.
+      return 'shell'
     }
 
     function statusOf(block) {
@@ -887,7 +885,7 @@ window.__ModuleLoader__.load({
     }
 
     function SpriteFallback({ tone, size }) {
-      const color = TONE_COLORS[tone] || TONE_COLORS.other
+      const color = TONE_COLORS[tone] || TONE_COLORS.shell
       return h('svg', {
         viewBox: '0 0 24 24',
         width: size,
@@ -980,7 +978,7 @@ window.__ModuleLoader__.load({
       }
       return h('span', {
         className,
-        style: { ...style, background: (TONE_COLORS[tone] || TONE_COLORS.other) + '26' },
+        style: { ...style, background: (TONE_COLORS[tone] || TONE_COLORS.shell) + '26' },
       }, h(SpriteFallback, { tone, size: Math.round(size * 0.78) }))
     }
 
@@ -1111,8 +1109,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    // Always-on workstations, in a stable left-to-right order. `other` only
-    // joins the row when a call actually lands there, so the row stays readable.
+    // Always-on workstations, in a stable left-to-right order.
     const STATION_ORDER = ['think', 'shell', 'read', 'write', 'search', 'web', 'agent', 'plan']
 
     function openTurnOf(snapshot) {
@@ -1165,10 +1162,6 @@ window.__ModuleLoader__.load({
           running: found ? found.running : false,
         }
       })
-      if (stations.has('other')) {
-        const other = stations.get('other')
-        list.push({ tone: 'other', name: other.name, count: other.count, running: other.running })
-      }
       // With no tool in flight the model itself is the workstation at work.
       if (!list.some((station) => station.running)) {
         list.find((station) => station.tone === 'think').running = true
@@ -1259,7 +1252,7 @@ window.__ModuleLoader__.load({
       subagents: 'agent',
       plan: 'plan',
       questions: 'plan',
-      tools: 'plan',
+      tools: 'shell',
     }
 
     /** Replace the collapsed process-group activity icon with the matching avatar. */
@@ -2414,7 +2407,6 @@ window.__ModuleLoader__.load({
     }
   },
 })
-
 
 
 
