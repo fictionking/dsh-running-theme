@@ -2,6 +2,13 @@
 
 版本号以本文件与 `package.json` 的 `version` 为准；发版时打 `vX.Y.Z` tag。
 
+## 0.6.3 — 2026-12-25
+
+- 修复：同时启用实验插件 `@deepseek-ai/dsh-client-ui-sidechat` 时，侧边对话的运行行里会叠出两个场景（主对话实例的 `think` 值班场景 + 侧边对话自己的场景），两个挂载容器还共用固定 `id="dsi-running-main"`。原因是 `useRunningHost()` 用全局 `document.querySelector('[data-chat-running]')` 且不判断当前对话是否在运行，而主对话与侧边对话各自渲染一份 `conversation.composer.dock`。
+- 改为每个 `RunningBanner` 在所属 Chat 视图的 composer dock 里放一个隐藏锚点（`[data-dsi-running-anchor]`），从锚点 `closest('[data-conversation-content]')` 定位当前视图，只在该视图内找 `[data-chat-running]:not([data-holding])`；主对话空闲或只有 holding 行时不再挂载。
+- 挂载容器改用类名 `.dsi-running-main`（CSS 与 EVA 让位规则同步），不再产生重复 id。并排的主对话与侧边对话运行中时各自挂到自己的运行行、互不抢挂。
+- 测试：新增「两个 composer dock 只有一个运行行时只挂一个场景」与「并排对话各挂自己的行、holding 行不挂载」两项回归断言（共 30 项）；preview / market shots 夹具补上 `[data-conversation-content]` 根节点。
+
 ## 0.6.2 — 2026-12-25
 
 - 修复：工具分类不再有 `other`。原先 MCP 工具（`mcp__<server>__<tool>`）以及未显式列出的插件工具会落到 `other`，运行行里的场景因此没有工位切到干活态、工具行头像也用不上主题素材。现在所有未匹配的工具统一归入命令（`shell`），与 `bash` 等命令工具共用同一个工位；折叠过程组的 `tools` 活动也显示命令头像。

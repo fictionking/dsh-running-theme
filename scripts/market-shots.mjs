@@ -193,10 +193,12 @@ async function renderBanner(Banner) {
   globalThis.MutationObserver = dom.window.MutationObserver
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   try {
+    const view = dom.window.document.createElement('div')
+    view.setAttribute('data-conversation-content', '')
     const host = dom.window.document.createElement('div')
     host.setAttribute('data-chat-running', '')
     host.innerHTML = '<span>深度求索中，用时 1 分 5 秒</span>'
-    dom.window.document.body.appendChild(host)
+    view.appendChild(host)
 
     const node = (callId, name, time, root) => ({
       kind: 'tool-call',
@@ -224,7 +226,8 @@ async function renderBanner(Banner) {
     const { createRoot } = require('react-dom/client')
     const { act } = React
     const container = dom.window.document.createElement('div')
-    dom.window.document.body.appendChild(container)
+    view.appendChild(container)
+    dom.window.document.body.appendChild(view)
     const reactRoot = createRoot(container)
     await act(async () => {
       reactRoot.render(React.createElement(Banner, { useChat: (selector) => selector(snapshot), t }))

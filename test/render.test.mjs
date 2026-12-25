@@ -239,10 +239,13 @@ test('live running row is replaced by a row of workstation banners', async () =>
   globalThis.MutationObserver = dom.window.MutationObserver
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   try {
+    const chat = dom.window.document.createElement('div')
+    chat.setAttribute('data-conversation-content', '')
+    chat.setAttribute('data-conversation-region', 'chat')
     const host = dom.window.document.createElement('div')
     host.setAttribute('data-chat-running', '')
     host.innerHTML = '<span class="native-running">深度求索中</span>'
-    dom.window.document.body.appendChild(host)
+    chat.appendChild(host)
 
     const startedAt = Date.now() - 65_000
     const call = (callId, name, phase, time, argsRaw = '{"command":"ls"}') => ({
@@ -261,7 +264,8 @@ test('live running row is replaced by a row of workstation banners', async () =>
     }
 
     const container = dom.window.document.createElement('div')
-    dom.window.document.body.appendChild(container)
+    chat.appendChild(container)
+    dom.window.document.body.appendChild(chat)
     const root = createRoot(container)
     await act(async () => {
       root.render(React.createElement(Banner, { useChat: (selector) => selector(snapshot), t }))
@@ -284,7 +288,9 @@ test('live running row is replaced by a row of workstation banners', async () =>
     assert.equal(stations.find((node) => node.getAttribute('data-station') === 'read').getAttribute('data-active'), 'false')
     assert.ok(host.querySelector('.dsi-station-clock'), 'elapsed clock survives')
     assert.ok(host.querySelector('.native-running'), 'native text stays in the DOM, hidden by CSS')
-    assert.equal(host.querySelector('[data-dsi-running-body]').id, 'dsi-running-main', 'scene host id out-ranks third-party row styles')
+    const body = host.querySelector('[data-dsi-running-body]')
+    assert.equal(body.id, '', 'the mount point does not use a duplicated fixed id')
+    assert.ok(body.classList.contains('dsi-running-main'), 'scene host class out-ranks third-party row styles')
 
     const thinkingOnly = {
       timeline: { turns: new Map([[7, { turn: 7, status: 'open', start: { time: startedAt } }]]) },
@@ -304,6 +310,8 @@ test('live running row is replaced by a row of workstation banners', async () =>
   } finally {
     globalThis.window = previous.window
     globalThis.document = previous.document
+    if (previousObserver === undefined) delete globalThis.MutationObserver
+    else Object.defineProperty(globalThis, 'MutationObserver', previousObserver)
     if (previous.navigator === undefined) delete globalThis.navigator
     else Object.defineProperty(globalThis, 'navigator', previous.navigator)
   }
@@ -314,10 +322,169 @@ test('running row yields to eva’s indicator and takes it back when off', () =>
   const source = readFileSync(bundlePath, 'utf8')
   // EVA's「运行提示」marks the row with data-eva-running and hides every direct
   // child; we must let it own the row instead of fighting it back.
-  assert.match(source, /\[data-chat-running\]\[data-eva-running\]>#dsi-running-main\{display:none!important\}/)
+  assert.match(source, /\[data-chat-running\]\[data-eva-running\]>\.dsi-running-main\{display:none!important\}/)
   // With EVA's indicator off the marker disappears and the scene owns the row again.
-  assert.match(source, /\[data-chat-running\]:not\(\[data-eva-running\]\)>#dsi-running-main\{display:block!important\}/)
+  assert.match(source, /\[data-chat-running\]:not\(\[data-eva-running\]\)>\.dsi-running-main\{display:block!important\}/)
   assert.match(source, /\[data-chat-running\]\[data-dsi-running\]:not\(\[data-eva-running\]\)>\*:not\(\[data-dsi-running-body\]\)\{display:none!important\}/)
+})
+
+test('two composer docks with one running row mount only the owning scenario', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Banner = entry(registrations, (row) => row.options.id === 'dsh-inline-studio-running').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    observer: Object.getOwnPropertyDescriptor(globalThis, 'MutationObserver'),
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  try {
+    const doc = dom.window.document
+    // Main conversation view (no running row while idle) still mounts a dock
+    // and its own RunningBanner instance.
+    const mainView = doc.createElement('div')
+    mainView.setAttribute('data-conversation-content', '')
+    const mainDock = doc.createElement('div')
+    mainView.appendChild(mainDock)
+    doc.body.appendChild(mainView)
+
+    // The side conversation view owns the only running row on the page.
+    const sideView = doc.createElement('div')
+    sideView.setAttribute('data-conversation-content', '')
+    sideView.setAttribute('data-conversation-variant', 'embedded')
+    const sideHost = doc.createElement('div')
+    sideHost.setAttribute('data-chat-running', '')
+    sideView.appendChild(sideHost)
+    const sideDock = doc.createElement('div')
+    sideView.appendChild(sideDock)
+    doc.body.appendChild(sideView)
+
+    const startedAt = Date.now() - 6_000
+    const idleSnapshot = {
+      timeline: { turns: new Map([[1, { turn: 1, status: 'closed', start: { time: startedAt - 60_000 } }]]) },
+      nodes: { values: () => [] },
+    }
+    const running = {
+      kind: 'tool-call',
+      location: { kind: 'turn', turn: { turn: 3 } },
+      data: { root: { phase: 'start', callId: 'side-call', name: 'bash', argsRaw: '{"command":"ls"}', turn: 3, time: 1, subCalls: [] } },
+    }
+    const sideSnapshot = {
+      timeline: { turns: new Map([[3, { turn: 3, status: 'open', start: { time: startedAt } }]]) },
+      nodes: { values: () => [running] },
+    }
+
+    const mainRoot = createRoot(mainDock)
+    const sideRoot = createRoot(sideDock)
+    await act(async () => {
+      mainRoot.render(React.createElement(Banner, { useChat: (selector) => selector(idleSnapshot), t }))
+      sideRoot.render(React.createElement(Banner, { useChat: (selector) => selector(sideSnapshot), t }))
+    })
+
+    assert.equal(doc.querySelectorAll('#dsi-running-main').length, 0, 'no duplicated fixed mount id')
+    assert.equal(doc.querySelectorAll('.dsi-running-main').length, 1, 'only one scene mounts for one running row')
+    assert.equal(sideHost.querySelectorAll('.dsi-running-main').length, 1)
+    assert.equal(sideHost.querySelectorAll('.dsi-scene').length, 1, 'the side conversation row shows exactly one scene')
+    assert.equal(mainView.querySelector('.dsi-running-main'), null, 'the idle main view mounts nothing')
+    const npcs = [...sideHost.querySelectorAll('.dsi-scene-npc')]
+    assert.deepEqual(
+      npcs.map((node, index) => node.getAttribute('data-active') === 'true' ? index : -1).filter((index) => index >= 0),
+      [1],
+      'the side conversation tools drive the shell NPC, not the idle think NPC',
+    )
+
+    await act(async () => { mainRoot.unmount(); sideRoot.unmount() })
+    assert.equal(sideHost.getAttribute('data-dsi-running'), null)
+    assert.equal(sideHost.querySelectorAll('.dsi-running-main').length, 0)
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    if (previous.observer === undefined) delete globalThis.MutationObserver
+    else Object.defineProperty(globalThis, 'MutationObserver', previous.observer)
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
+})
+
+test('side-by-side conversations own their rows and holding rows stay empty', async () => {
+  const registrations = await loadBundle({ assets: true })
+  const Banner = entry(registrations, (row) => row.options.id === 'dsh-inline-studio-running').component
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'),
+    observer: Object.getOwnPropertyDescriptor(globalThis, 'MutationObserver'),
+  }
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true, writable: true })
+  globalThis.MutationObserver = dom.window.MutationObserver
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  try {
+    const doc = dom.window.document
+    const view = (tag, hostAttributes = {}) => {
+      const root = doc.createElement('div')
+      root.setAttribute('data-conversation-content', '')
+      root.setAttribute(tag, '')
+      const host = doc.createElement('div')
+      host.setAttribute('data-chat-running', '')
+      for (const [name, value] of Object.entries(hostAttributes)) host.setAttribute(name, value)
+      root.appendChild(host)
+      const dock = doc.createElement('div')
+      root.appendChild(dock)
+      doc.body.appendChild(root)
+      return { root, host, dock }
+    }
+    const main = view('data-chat-main')
+    const side = view('data-sidechat')
+    const startedAt = Date.now() - 4_000
+    const snapshot = (turn, name) => ({
+      timeline: { turns: new Map([[turn, { turn, status: 'open', start: { time: startedAt } }]]) },
+      nodes: {
+        values: () => [{
+          kind: 'tool-call',
+          location: { kind: 'turn', turn: { turn } },
+          data: { root: { phase: 'start', callId: 'call-' + turn, name, argsRaw: '{}', turn, time: 1, subCalls: [] } },
+        }],
+      },
+    })
+    const mainRoot = createRoot(main.dock)
+    const sideRoot = createRoot(side.dock)
+    await act(async () => {
+      mainRoot.render(React.createElement(Banner, { useChat: (selector) => selector(snapshot(1, 'read')), t }))
+      sideRoot.render(React.createElement(Banner, { useChat: (selector) => selector(snapshot(2, 'bash')), t }))
+    })
+    assert.equal(main.host.querySelectorAll('.dsi-running-main').length, 1, 'main row gets its own scene')
+    assert.equal(side.host.querySelectorAll('.dsi-running-main').length, 1, 'side row gets its own scene')
+    assert.equal(doc.querySelectorAll('.dsi-scene').length, 2)
+    const activeOf = (host) => [...host.querySelectorAll('.dsi-scene-npc')]
+      .map((node, index) => node.getAttribute('data-active') === 'true' ? index : -1)
+      .filter((index) => index >= 0)
+    assert.deepEqual(activeOf(main.host), [2], 'main read call drives the read NPC')
+    assert.deepEqual(activeOf(side.host), [1], 'side bash call drives the shell NPC')
+
+    // A held running row (closed turn still open) must not show a banner.
+    await act(async () => {
+      main.host.setAttribute('data-holding', '')
+    })
+    assert.equal(main.host.querySelectorAll('.dsi-running-main').length, 0, 'holding row is not mounted')
+    assert.equal(side.host.querySelectorAll('.dsi-running-main').length, 1, 'the other conversation is untouched')
+
+    await act(async () => { mainRoot.unmount(); sideRoot.unmount() })
+  } finally {
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+    if (previous.observer === undefined) delete globalThis.MutationObserver
+    else Object.defineProperty(globalThis, 'MutationObserver', previous.observer)
+    if (previous.navigator === undefined) delete globalThis.navigator
+    else Object.defineProperty(globalThis, 'navigator', previous.navigator)
+  }
 })
 
 
@@ -394,9 +561,12 @@ test('live banner paints the town scene without labels', async () => {
   globalThis.MutationObserver = dom.window.MutationObserver
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   try {
+    const chat = dom.window.document.createElement('div')
+    chat.setAttribute('data-conversation-content', '')
+    chat.setAttribute('data-conversation-region', 'chat')
     const host = dom.window.document.createElement('div')
     host.setAttribute('data-chat-running', '')
-    dom.window.document.body.appendChild(host)
+    chat.appendChild(host)
     const startedAt = Date.now() - 12_000
     const running = {
       kind: 'tool-call',
@@ -408,7 +578,8 @@ test('live banner paints the town scene without labels', async () => {
       nodes: { values: () => [running] },
     }
     const container = dom.window.document.createElement('div')
-    dom.window.document.body.appendChild(container)
+    chat.appendChild(container)
+    dom.window.document.body.appendChild(chat)
     const root = createRoot(container)
     await act(async () => {
       root.render(React.createElement(Banner, { useChat: (selector) => selector(snapshot), t }))

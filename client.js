@@ -204,8 +204,8 @@ window.__ModuleLoader__.load({
    EVA 的电源计时条。关掉「运行提示」后该属性消失，下面的规则重新生效，
    场景回到这一行。 */
 [data-chat-running][data-dsi-running]:not([data-eva-running])>*:not([data-dsi-running-body]){display:none!important}
-[data-chat-running]:not([data-eva-running])>#dsi-running-main{display:block!important}
-[data-chat-running][data-eva-running]>#dsi-running-main{display:none!important}
+[data-chat-running]:not([data-eva-running])>.dsi-running-main{display:block!important}
+[data-chat-running][data-eva-running]>.dsi-running-main{display:none!important}
 .dsi-modal-backdrop{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.45)}
 .dsi-modal{width:min(1080px, 96vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.3));background:var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1, #202024));color:var(--dsw-alias-label-primary, inherit);box-shadow:0 18px 60px rgba(0,0,0,.35)}
 .dsi-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -1176,8 +1176,13 @@ window.__ModuleLoader__.load({
       return minutes > 0 ? minutes + ':' + String(seconds).padStart(2, '0') : total + 's'
     }
 
-    /** Mount a body inside the Chat running row so the banner replaces its text. */
-    function useRunningHost() {
+    /**
+     * Mount a body inside this Chat view's running row so the banner replaces
+     * its text. The anchor lives in this view's composer dock; looking up the
+     * row inside its own Conversation root keeps side-by-side Chat views
+     * (e.g. the side conversation tab) from fighting over the first row.
+     */
+    function useRunningHost(anchorRef) {
       const [mount, setMount] = useState(null)
       useEffect(() => {
         if (typeof document === 'undefined') return undefined
@@ -1188,32 +1193,46 @@ window.__ModuleLoader__.load({
             if (current.body.parentNode === current.host) current.host.removeChild(current.body)
             current = null
           }
-          if (!host) {
+          if (!host || host.hasAttribute('data-holding')) {
             setMount(null)
             return
           }
           const body = document.createElement('div')
-          body.id = 'dsi-running-main'
+          body.className = 'dsi-running-main'
           body.setAttribute('data-dsi-running-body', '')
           host.setAttribute('data-dsi-running', '')
           host.appendChild(body)
           current = { host, body }
           setMount(body)
         }
+        const findHost = () => {
+          const anchor = anchorRef.current
+          if (!anchor || !anchor.isConnected) return null
+          const scope = anchor.closest('[data-conversation-content]')
+          if (!scope) return null
+          return scope.querySelector('[data-chat-running]:not([data-holding])')
+        }
         const check = () => {
-          const host = document.querySelector('[data-chat-running]')
+          const host = findHost()
           if (current !== null && host === current.host && current.body.isConnected) return
           attach(host)
         }
         check()
         const Observer = typeof MutationObserver === 'function' ? MutationObserver : undefined
         const observer = Observer === undefined ? undefined : new Observer(check)
-        if (observer !== undefined) observer.observe(document.body, { childList: true, subtree: true })
+        if (observer !== undefined) {
+          observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['data-holding'],
+          })
+        }
         return () => {
           if (observer !== undefined) observer.disconnect()
           attach(null)
         }
-      }, [])
+      }, [anchorRef])
       return mount
     }
 
@@ -1411,6 +1430,7 @@ window.__ModuleLoader__.load({
       const tr = typeof t === 'function' ? t : (key) => key
       const theme = useTheme()
       const scene = themeScene(theme)
+      const anchorRef = useRef(null)
       const snapshot = useChat((value) => value)
       const open = openTurnOf(snapshot)
       const startTime = open && open.start ? open.start.time : undefined
@@ -1425,35 +1445,48 @@ window.__ModuleLoader__.load({
         () => collectStations(snapshot, open ? open.turn : undefined),
         [snapshot, open],
       )
-      const mount = useRunningHost()
-      if (mount === null) return null
+      const mount = useRunningHost(anchorRef)
+      const anchor = h('span', {
+        ref: anchorRef,
+        'data-dsi-running-anchor': '',
+        'aria-hidden': 'true',
+        hidden: true,
+        style: { display: 'none' },
+      })
+      if (mount === null) return anchor
       const clock = typeof startTime === 'number' ? formatClock(startTime, now) : ''
       if (scene) {
-        return ReactDom.createPortal(h(RunningScene, { stations, tr }), mount)
+        return h(React.Fragment, null,
+          anchor,
+          ReactDom.createPortal(h(RunningScene, { stations, tr }), mount),
+        )
       }
-      return ReactDom.createPortal(
-        h('div', { className: 'dsi-running-row', 'data-dsi-running-row': '' },
-          h(StyleTag, { key: 'style' }),
-          h('span', { className: 'dsi-visually-hidden', role: 'status', 'aria-live': 'polite' }, tr('working')),
-          stations.map((station) => h('span', {
-            key: station.tone,
-            className: 'dsi-station',
-            'data-active': station.running ? 'true' : 'false',
-            'data-idle': station.count === 0 && !station.running ? 'true' : 'false',
-            'data-station': station.tone,
-            title: tr('station.' + station.tone) + (station.count > 1 ? ' ×' + station.count : ''),
-          },
-            h(Sprite, {
-              tone: station.tone,
-              state: station.running ? (station.tone === 'think' ? 'thinking' : 'running') : '',
-              size: 48,
-            }),
-            h('span', { className: 'dsi-station-label' }, tr('station.' + station.tone)),
-            station.count > 1 ? h('span', { className: 'dsi-station-count' }, '×' + station.count) : null,
-          )),
-          clock ? h('span', { className: 'dsi-station-clock' }, clock) : null,
+      return h(React.Fragment, null,
+        anchor,
+        ReactDom.createPortal(
+          h('div', { className: 'dsi-running-row', 'data-dsi-running-row': '' },
+            h(StyleTag, { key: 'style' }),
+            h('span', { className: 'dsi-visually-hidden', role: 'status', 'aria-live': 'polite' }, tr('working')),
+            stations.map((station) => h('span', {
+              key: station.tone,
+              className: 'dsi-station',
+              'data-active': station.running ? 'true' : 'false',
+              'data-idle': station.count === 0 && !station.running ? 'true' : 'false',
+              'data-station': station.tone,
+              title: tr('station.' + station.tone) + (station.count > 1 ? ' ×' + station.count : ''),
+            },
+              h(Sprite, {
+                tone: station.tone,
+                state: station.running ? (station.tone === 'think' ? 'thinking' : 'running') : '',
+                size: 48,
+              }),
+              h('span', { className: 'dsi-station-label' }, tr('station.' + station.tone)),
+              station.count > 1 ? h('span', { className: 'dsi-station-count' }, '×' + station.count) : null,
+            )),
+            clock ? h('span', { className: 'dsi-station-clock' }, clock) : null,
+          ),
+          mount,
         ),
-        mount,
       )
     }
 
@@ -2407,7 +2440,6 @@ window.__ModuleLoader__.load({
     }
   },
 })
-
 
 
 
