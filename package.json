@@ -53,6 +53,22 @@
     "!assets/themes/*/source-sheet.*"
   ],
   "dsh": {
+    "dataDirsVersion": 2,
+    "dataDirs": [
+      {
+        "id": "running-theme-inline-studio",
+        "root": "osHome",
+        "path": ".dsh/inline-studio",
+        "role": "assets",
+        "label": {
+          "zh": "运行条自定义主题素材",
+          "en": "Running theme custom studio assets"
+        },
+        "exclude": [
+          ".tmp-*"
+        ]
+      }
+    ],
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
